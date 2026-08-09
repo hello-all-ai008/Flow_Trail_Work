@@ -15,6 +15,7 @@ import RebuildBib from './pages/RebuildBib';
 import Monitor from './pages/Monitor';
 import DatabaseFlow from './pages/DatabaseFlow';
 import BibCanvas from './pages/BibCanvas';
+import EventManager from './pages/EventManager';
 
 function App() {
   return (
@@ -37,6 +38,7 @@ function App() {
           <Route path="/rebuild-bib" element={<RebuildBib />} />
           <Route path="/bib-canvas" element={<BibCanvas />} />
           <Route path="/database-flow" element={<DatabaseFlow />} />
+          <Route path="/events" element={<EventManager />} />
         </Routes>
       </main>
       <Toast />

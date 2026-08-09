@@ -14,7 +14,8 @@ import {
   ChevronRight,
   PanelLeftClose,
   PanelLeftOpen,
-  PenTool
+  PenTool,
+  CalendarDays
 } from 'lucide-react';
 
 function CollapsibleGroup({ title, children, defaultOpen = true, isSidebarCollapsed }) {
@@ -59,6 +60,10 @@ export default function Sidebar() {
         <NavLink to="/dashboard" className={({isActive}) => `nav-item ${isActive ? 'active' : ''}`}>
           <LayoutDashboard size={17} />
           <span className="label">แดชบอร์ด</span>
+        </NavLink>
+        <NavLink to="/events" className={({isActive}) => `nav-item ${isActive ? 'active' : ''}`}>
+          <CalendarDays size={17} />
+          <span className="label">จัดการงานวิ่ง (Events)</span>
         </NavLink>
         <NavLink to="/runners" className={({isActive}) => `nav-item ${isActive ? 'active' : ''}`}>
           <Users size={17} />
