@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react';
 import { useRace } from '../context/RaceContext';
-import { Filter, Save, RefreshCw } from 'lucide-react';
+import { Filter, Save, RefreshCw, Download } from 'lucide-react';
+import { Link } from 'react-router-dom';
 
 export default function RebuildBib() {
   const { runners, assignNewBibs } = useRace();
@@ -48,117 +49,122 @@ export default function RebuildBib() {
 
   return (
     <div className="page active">
-      <div className="page-head">
-        <span className="eyebrow">Tools</span>
-        <h1>Rebuild BIB Numbers</h1>
-        <p>สร้างและกำหนดหมายเลข BIB ใหม่ให้กับนักวิ่งตามกลุ่มที่ต้องการ</p>
+      <div className="page-head" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1rem' }}>
+        <div>
+          <span className="eyebrow">Tools</span>
+          <h1 style={{ marginBottom: '4px' }}>Rebuild BIB Numbers</h1>
+          <p style={{ margin: 0, fontSize: '0.9rem' }}>สร้างและกำหนดหมายเลข BIB ใหม่ให้กับนักวิ่งตามกลุ่มที่ต้องการ</p>
+        </div>
+        <div style={{ display: 'flex', gap: '8px' }}>
+          <button 
+            className="btn" 
+            style={{ background: 'var(--primary)', color: '#000', display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 600, padding: '8px 16px' }} 
+            onClick={handleSave}
+            disabled={assignments.length === 0}
+          >
+            <Save size={16} /> Save & Assign New BIBs
+          </button>
+          <Link to="/auto-bib" style={{ textDecoration: 'none' }}>
+            <button className="btn" style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'var(--bg-soft)', color: 'var(--ink)', padding: '8px 16px' }}>
+              <Download size={16} /> ไปหน้า Auto BIB Generator
+            </button>
+          </Link>
+        </div>
       </div>
 
-      <div className="bib-generator-layout" style={{ display: 'flex', gap: '2rem', height: 'calc(100vh - 150px)', paddingBottom: '2rem' }}>
-        
-        {/* Left Sidebar settings */}
-        <div className="settings-panel card card-pad" style={{ flex: '0 0 350px', overflowY: 'auto' }}>
+      {/* ── Settings Toolbar ── */}
+      <div className="card" style={{ padding: '12px 16px', marginBottom: '1.25rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
           
-          <div className="filter-section" style={{ background: 'var(--bg)', padding: '1rem', borderRadius: '8px', marginBottom: '1.5rem', border: '1px solid var(--border)' }}>
-            <h4 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1rem', color: 'var(--text)' }}>
-              <Filter size={16} /> Filters
-            </h4>
-            
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              <div>
-                <label style={{ fontSize: '0.85rem', marginBottom: '0.25rem', display: 'block' }}>Category (ระยะทาง)</label>
-                <select className="search" style={{ width: '100%' }} value={filterCat} onChange={e => setFilterCat(e.target.value)}>
-                  <option value="">ทั้งหมด (All)</option>
-                  {availableCats.map(cat => <option key={cat} value={cat}>{cat}</option>)}
-                </select>
-              </div>
-              
-              <div>
-                <label style={{ fontSize: '0.85rem', marginBottom: '0.25rem', display: 'block' }}>Gender (เพศ)</label>
-                <select className="search" style={{ width: '100%' }} value={filterGender} onChange={e => setFilterGender(e.target.value)}>
-                  <option value="">ทั้งหมด (All)</option>
-                  <option value="M">Male (ชาย)</option>
-                  <option value="F">Female (หญิง)</option>
-                </select>
-              </div>
-
-              <div>
-                <label style={{ fontSize: '0.85rem', marginBottom: '0.25rem', display: 'block' }}>Age Group (ช่วงอายุ)</label>
-                <select className="search" style={{ width: '100%' }} value={filterAge} onChange={e => setFilterAge(e.target.value)}>
-                  <option value="">ทั้งหมด (All)</option>
-                  {availableAges.map(age => <option key={age} value={age}>{age}</option>)}
-                </select>
-              </div>
-            </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text)' }}>
+            <Filter size={16} />
+            <span style={{ fontSize: '0.85rem', fontWeight: 600 }}>Filters:</span>
           </div>
 
-          <div className="form-group" style={{ marginBottom: '1.5rem' }}>
-            <label style={{ display: 'block', marginBottom: '0.5rem', fontWeight: 600 }}>Start BIB Number (หมายเลขเริ่มต้น)</label>
+          <div style={{ flex: '1 1 120px', minWidth: '100px' }}>
+            <select className="search" style={{ width: '100%', padding: '6px 10px', fontSize: '0.85rem' }} value={filterCat} onChange={e => setFilterCat(e.target.value)}>
+              <option value="">Category (ทั้งหมด)</option>
+              {availableCats.map(cat => <option key={cat} value={cat}>{cat}</option>)}
+            </select>
+          </div>
+          
+          <div style={{ flex: '1 1 100px', minWidth: '100px' }}>
+            <select className="search" style={{ width: '100%', padding: '6px 10px', fontSize: '0.85rem' }} value={filterGender} onChange={e => setFilterGender(e.target.value)}>
+              <option value="">Gender (ทั้งหมด)</option>
+              <option value="M">Male (ชาย)</option>
+              <option value="F">Female (หญิง)</option>
+            </select>
+          </div>
+
+          <div style={{ flex: '1 1 120px', minWidth: '100px' }}>
+            <select className="search" style={{ width: '100%', padding: '6px 10px', fontSize: '0.85rem' }} value={filterAge} onChange={e => setFilterAge(e.target.value)}>
+              <option value="">Age Group (ทั้งหมด)</option>
+              {availableAges.map(age => <option key={age} value={age}>{age}</option>)}
+            </select>
+          </div>
+
+          <div style={{ width: '1px', height: '24px', background: 'var(--border)', margin: '0 8px' }}></div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <label style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--ink)' }}>Start BIB:</label>
             <input 
               type="number" 
               className="search" 
-              style={{ width: '100%' }} 
+              style={{ width: '100px', padding: '6px 10px', fontSize: '0.9rem', fontWeight: 600, color: 'var(--primary-dark)', textAlign: 'center' }} 
               value={startBib} 
               onChange={e => setStartBib(e.target.value)} 
               placeholder="e.g. 1001"
             />
           </div>
 
-          <button 
-            className="btn" 
-            style={{ width: '100%', background: 'var(--primary)', color: 'white', display: 'flex', justifyContent: 'center', padding: '1rem' }} 
-            onClick={handleSave}
-            disabled={assignments.length === 0}
-          >
-            <Save size={18} style={{marginRight: 8}}/> Save & Assign New BIBs
-          </button>
-
-          <p style={{ marginTop: '1rem', color: 'var(--muted)', fontSize: '0.85rem', textAlign: 'center' }}>
-            Found: {filteredRunners.length} runners
-          </p>
         </div>
+      </div>
 
-        {/* Right Preview - Data Table */}
-        <div className="preview-panel card" style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', padding: 0 }}>
-          <div style={{ padding: '1.5rem', borderBottom: '1px solid var(--border)', background: 'var(--bg)' }}>
-            <h3 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', margin: 0 }}>
-              <RefreshCw size={20} /> Preview New BIB Assignments
+      {/* ── Preview Data Table ── */}
+      <div className="card" style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', padding: 0 }}>
+        <div style={{ padding: '1rem 1.5rem', borderBottom: '1px solid var(--border)', background: 'var(--bg-soft)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div>
+            <h3 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', margin: 0, fontSize: '1.1rem' }}>
+              <RefreshCw size={18} /> Preview New BIB Assignments
             </h3>
-            <p style={{ margin: '0.5rem 0 0 0', color: 'var(--muted)', fontSize: '0.9rem' }}>
+            <p style={{ margin: '0.25rem 0 0 0', color: 'var(--muted)', fontSize: '0.85rem' }}>
               นักวิ่งจะถูกจัดเรียงตามลำดับตัวอักษรของชื่อ (A-Z, ก-ฮ) ก่อนแจกหมายเลขใหม่
             </p>
           </div>
-          
-          <div style={{ flex: 1, overflowY: 'auto' }}>
-            <table className="table" style={{ width: '100%' }}>
-              <thead>
-                <tr>
-                  <th style={{ width: '60px' }}>#</th>
-                  <th>Name</th>
-                  <th>Category</th>
-                  <th style={{ textAlign: 'center', color: 'var(--muted)' }}>Old BIB</th>
-                  <th style={{ textAlign: 'center', color: 'var(--primary)', fontWeight: 'bold' }}>New BIB</th>
-                </tr>
-              </thead>
-              <tbody>
-                {assignments.length > 0 ? assignments.map((a, i) => (
-                  <tr key={a.oldBib}>
-                    <td style={{ color: 'var(--muted)' }}>{i + 1}</td>
-                    <td style={{ fontWeight: 500 }}>{a.name}</td>
-                    <td><span className="badge">{a.cat}</span></td>
-                    <td style={{ textAlign: 'center', color: 'var(--muted)', textDecoration: 'line-through' }}>{a.oldBib}</td>
-                    <td style={{ textAlign: 'center', color: 'var(--primary)', fontWeight: 'bold' }}>{a.newBib}</td>
-                  </tr>
-                )) : (
-                  <tr>
-                    <td colSpan={5} style={{ textAlign: 'center', padding: '3rem', color: 'var(--muted)' }}>
-                      ไม่พบข้อมูลนักวิ่งที่ตรงกับตัวกรอง
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+          <div style={{ background: 'var(--bg)', padding: '4px 12px', borderRadius: '20px', border: '1px solid var(--border)', fontSize: '0.85rem', fontWeight: 600, color: 'var(--ink)' }}>
+            Found: {filteredRunners.length} runners
           </div>
+        </div>
+        
+        <div style={{ flex: 1, overflowY: 'auto' }}>
+          <table className="table" style={{ width: '100%', fontSize: '0.9rem' }}>
+            <thead style={{ position: 'sticky', top: 0, zIndex: 1, background: 'var(--bg)' }}>
+              <tr>
+                <th style={{ width: '60px', padding: '12px', borderBottom: '1px solid var(--line)' }}>#</th>
+                <th style={{ padding: '12px', borderBottom: '1px solid var(--line)' }}>Name</th>
+                <th style={{ padding: '12px', borderBottom: '1px solid var(--line)' }}>Category</th>
+                <th style={{ textAlign: 'center', color: 'var(--muted)', padding: '12px', borderBottom: '1px solid var(--line)' }}>Old BIB</th>
+                <th style={{ textAlign: 'center', color: 'var(--primary-dark)', fontWeight: 'bold', padding: '12px', borderBottom: '1px solid var(--line)' }}>New BIB</th>
+              </tr>
+            </thead>
+            <tbody>
+              {assignments.length > 0 ? assignments.map((a, i) => (
+                <tr key={a.oldBib} style={{ background: i % 2 === 0 ? 'transparent' : 'var(--bg-soft)', transition: 'background 0.1s' }} onMouseOver={(e) => e.currentTarget.style.background = 'var(--line)'} onMouseOut={(e) => e.currentTarget.style.background = i % 2 === 0 ? 'transparent' : 'var(--bg-soft)'}>
+                  <td style={{ color: 'var(--muted)', padding: '10px 12px', borderBottom: '1px solid var(--line)' }}>{i + 1}</td>
+                  <td style={{ fontWeight: 500, padding: '10px 12px', borderBottom: '1px solid var(--line)' }}>{a.name}</td>
+                  <td style={{ padding: '10px 12px', borderBottom: '1px solid var(--line)' }}><span className="badge">{a.cat}</span></td>
+                  <td style={{ textAlign: 'center', color: 'var(--muted)', textDecoration: 'line-through', padding: '10px 12px', borderBottom: '1px solid var(--line)' }}>{a.oldBib}</td>
+                  <td style={{ textAlign: 'center', color: 'var(--primary-dark)', fontWeight: 'bold', padding: '10px 12px', borderBottom: '1px solid var(--line)' }}>{a.newBib}</td>
+                </tr>
+              )) : (
+                <tr>
+                  <td colSpan={5} style={{ textAlign: 'center', padding: '4rem', color: 'var(--muted)' }}>
+                    ไม่พบข้อมูลนักวิ่งที่ตรงกับตัวกรอง
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
         </div>
       </div>
     </div>

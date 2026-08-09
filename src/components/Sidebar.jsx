@@ -13,7 +13,8 @@ import {
   ChevronDown,
   ChevronRight,
   PanelLeftClose,
-  PanelLeftOpen
+  PanelLeftOpen,
+  PenTool
 } from 'lucide-react';
 
 function CollapsibleGroup({ title, children, defaultOpen = true, isSidebarCollapsed }) {
@@ -70,6 +71,10 @@ export default function Sidebar() {
         <NavLink to="/auto-bib" className={({isActive}) => `nav-item ${isActive ? 'active' : ''}`}>
           <ImageIcon size={17} />
           <span className="label">Auto BIB</span>
+        </NavLink>
+        <NavLink to="/bib-canvas" className={({isActive}) => `nav-item ${isActive ? 'active' : ''}`}>
+          <PenTool size={17} />
+          <span className="label">BIB Canvas Editor</span>
         </NavLink>
         <NavLink to="/rebuild-bib" className={({isActive}) => `nav-item ${isActive ? 'active' : ''}`}>
           <Settings2 size={17} />

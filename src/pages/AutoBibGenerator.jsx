@@ -264,10 +264,14 @@ export default function AutoBibGenerator() {
   const IL = ({ children }) => <label style={{ fontSize: '0.78rem', color: 'var(--ink-2)', whiteSpace: 'nowrap' }}>{children}</label>;
 
   const fontOpts = [
+    <option key="i" value="Inter">Inter</option>,
+    <option key="p" value="Prompt">Prompt</option>,
+    <option key="k" value="Kanit">Kanit</option>,
+    <option key="sa" value="Sarabun">Sarabun</option>,
+    <option key="ibm" value="IBM Plex Sans Thai">IBM Plex Sans Thai</option>,
     <option key="ss" value="sans-serif">Sans-Serif</option>,
     <option key="s" value="serif">Serif</option>,
-    <option key="m" value="monospace">Monospace</option>,
-    <option key="i" value="Inter">Inter</option>
+    <option key="m" value="monospace">Monospace</option>
   ];
   const weightOpts = [
     <option key="n" value="normal">Normal</option>,

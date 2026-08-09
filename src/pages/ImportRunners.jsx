@@ -1,47 +1,91 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRace } from '../context/RaceContext';
 import { supabase } from '../lib/supabaseClient';
 import * as XLSX from 'xlsx';
 
 export default function ImportRunners() {
-  const { importRunners, addToast } = useRace();
+  const { addToast } = useRace();
   const [formData, setFormData] = useState({
     bib: '', cat: '', name: '', gender: '', age: '', nat: ''
   });
   const [data, setData] = useState([]);
   const [headers, setHeaders] = useState([]);
   const [msg, setMsg] = useState('');
-  const [isManualOpen, setIsManualOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState('excel'); // 'excel' | 'manual'
+  
+  // New Multi-Event State
+  const [events, setEvents] = useState([]);
+  const [selectedEventId, setSelectedEventId] = useState('');
+
+  // Fetch EVENTS on mount
+  useEffect(() => {
+    async function fetchEvents() {
+      try {
+        const { data: evts, error } = await supabase
+          .from('events') // PostgreSQL tables are lowercase unless quoted
+          .select('id, name')
+          .order('start_date', { ascending: false });
+          
+        if (error) {
+          // Fallback if 'events' table doesn't exist yet (e.g. not migrated)
+          console.warn('Could not fetch events:', error);
+          return;
+        }
+        if (evts && evts.length > 0) {
+          setEvents(evts);
+          setSelectedEventId(evts[0].id);
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+    fetchEvents();
+  }, []);
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
-  const handleManualSubmit = (e) => {
+  const handleManualSubmit = async (e) => {
     e.preventDefault();
     if (!formData.bib || !formData.cat || !formData.name || !formData.gender) {
       addToast('กรุณากรอกข้อมูลที่จำเป็นให้ครบถ้วน', true);
       return;
     }
-    const newRunner = {
-      bib: formData.bib,
-      name: formData.name,
-      gender: formData.gender,
-      age: formData.age || 'N/A',
-      nat: formData.nat || 'THAI',
-      cat: formData.cat,
-      checkin: null,
-      cps: {},
-      finish: null
-    };
-    importRunners([newRunner]);
-    setFormData({ bib: '', cat: '', name: '', gender: '', age: '', nat: '' });
-  };
+    if (!selectedEventId) {
+      addToast('กรุณาเลือกงานวิ่ง (Event) ก่อนบันทึก', true);
+      return;
+    }
 
+    try {
+      const newRunner = {
+        event_id: selectedEventId,
+        bib: formData.bib,
+        name: formData.name,
+        gender: formData.gender,
+        age: formData.age || 'N/A',
+        nat: formData.nat || 'THAI',
+        cat: formData.cat,
+        registration_status: 'PRE_REGISTERED'
+      };
+
+      const { error } = await supabase.from('runners').insert([newRunner]);
+      if (error) throw error;
+
+      addToast('เพิ่มข้อมูลสำเร็จ', false);
+      setFormData({ bib: '', cat: '', name: '', gender: '', age: '', nat: '' });
+    } catch (err) {
+      addToast(`เกิดข้อผิดพลาด: ${err.message}`, true);
+    }
+  };
 
   const handleExcelUpload = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
+    
+    // Clear previous input so you can upload the same file again if needed
+    e.target.value = null;
+
     const reader = new FileReader();
     reader.onload = async (evt) => {
       const bstr = evt.target.result;
@@ -49,12 +93,14 @@ export default function ImportRunners() {
       const wsname = wb.SheetNames[0];
       const ws = wb.Sheets[wsname];
       const json = XLSX.utils.sheet_to_json(ws, { header: 1 });
+      
       if (json.length === 0) {
         setMsg('ไฟล์ไม่มีข้อมูล');
         return;
       }
       const headerRow = json[0];
-      const rows = json.slice(1).map(row => {
+      // Map based on the provided template format
+      const rows = json.slice(1).filter(r => r.length > 0).map(row => {
         const title = String(row[1] || '').trim();
         const fullName = String(row[2] || '').trim();
         const name = fullName;
@@ -65,7 +111,6 @@ export default function ImportRunners() {
         let cat_name = rawCat;
         
         // Match e.g., "10 KM : Hard Rock"
-        // Also supports "5 KM : Soft Rock"
         const catMatch = rawCat.match(/^([\d.]+)\s*([a-zA-Z]+)\s*:\s*(.*)$/);
         if (catMatch) {
           distance = parseFloat(catMatch[1]);
@@ -74,7 +119,8 @@ export default function ImportRunners() {
         }
         
         return {
-          bib: String(row[0] || ''),
+          _no: String(row[0] || ''), // Store NO just for display
+          bib: null, // Left as null for auto-gen later
           title: title,
           name: name,
           gender: String(row[3] || '').trim() || 'M',
@@ -90,7 +136,7 @@ export default function ImportRunners() {
       });
 
       setHeaders(headerRow);
-      setData(rows); // rows has mapped keys (bib, name, etc.)
+      setData(rows);
       setMsg(`พบข้อมูล ${rows.length} รายการ (ยังไม่ได้บันทึก กรุณาตรวจสอบแล้วกดยืนยัน)`);
     };
     reader.readAsBinaryString(file);
@@ -98,29 +144,132 @@ export default function ImportRunners() {
 
   const handleConfirmUpload = async () => {
     if (data.length === 0) return;
-    setMsg('กำลังอัปโหลดข้อมูล...');
-    const { error, data: inserted } = await supabase.from('runners').insert(data);
-    if (error) {
-      console.error('Supabase insert error:', error);
-      addToast(`อัพโหลด Excel ไม่สำเร็จ: ${error.message}`, true);
-      setMsg(`อัพโหลดไม่สำเร็จ: ${error.message}`);
-    } else {
-      setMsg(`อัพโหลด Excel เข้า Database สำเร็จ ${data.length} รายการ! 🎉`);
-      addToast(`อัพโหลด Excel สำเร็จ ${data.length} รายการ`, false);
-      importRunners(data);
+    if (!selectedEventId) {
+      setMsg('❌ กรุณาเลือกงานวิ่ง (Event) ก่อนบันทึกข้อมูล');
+      addToast('กรุณาเลือกงานวิ่งก่อนบันทึก', true);
+      return;
+    }
+
+    setMsg('กำลังตรวจสอบ Categories ในระบบ...');
+    try {
+      // 1. Find all unique categories from the parsed data
+      const uniqueCats = [];
+      const catMap = new Map();
+      
+      data.forEach(row => {
+        if (!catMap.has(row.cat)) {
+          catMap.set(row.cat, {
+            name: row.cat_name,
+            distance_km: row.distance || 0,
+            unit: row.unit || 'km'
+          });
+          uniqueCats.push(row.cat);
+        }
+      });
+
+      // 2. Fetch existing categories for this event
+      const { data: existingCats, error: fetchCatsError } = await supabase
+        .from('categories')
+        .select('id, name')
+        .eq('event_id', selectedEventId);
+
+      if (fetchCatsError) throw fetchCatsError;
+
+      const existingCatMap = new Map(existingCats.map(c => [c.name, c.id]));
+      const newCatsToInsert = [];
+
+      // 3. Prepare new categories to insert
+      uniqueCats.forEach(cat => {
+        const catInfo = catMap.get(cat);
+        if (!existingCatMap.has(catInfo.name)) {
+          newCatsToInsert.push({
+            event_id: selectedEventId,
+            name: catInfo.name,
+            distance_km: catInfo.distance_km,
+            unit: catInfo.unit
+          });
+        }
+      });
+
+      // 4. Insert new categories
+      if (newCatsToInsert.length > 0) {
+        setMsg(`กำลังสร้าง Categories ใหม่ ${newCatsToInsert.length} รายการ...`);
+        const { data: insertedCats, error: insertCatsError } = await supabase
+          .from('categories')
+          .insert(newCatsToInsert)
+          .select('id, name');
+        
+        if (insertCatsError) throw insertCatsError;
+        insertedCats.forEach(c => existingCatMap.set(c.name, c.id));
+      }
+
+      setMsg('กำลังอัปโหลดข้อมูลนักวิ่ง...');
+
+      // 5. Prepare runners data
+      const runnersToInsert = data.map(row => ({
+        event_id: selectedEventId,
+        bib: null, // Null as requested, to be assigned later
+        title: row.title,
+        name: row.name,
+        gender: row.gender,
+        age: row.age,
+        age_group: row.age_group,
+        cat: row.cat,
+        distance: row.distance,
+        unit: row.unit,
+        cat_name: row.cat_name,
+        nat: row.nat,
+        payment_status: row.payment_status,
+        category_id: existingCatMap.get(row.cat_name),
+        registration_status: 'PRE_REGISTERED'
+      }));
+
+      // 6. Insert runners (Batch insert)
+      const { error: insertRunnersError } = await supabase
+        .from('runners')
+        .insert(runnersToInsert);
+
+      if (insertRunnersError) throw insertRunnersError;
+
+      setMsg(`✅ อัปโหลด Excel เข้า Database สำเร็จ ${runnersToInsert.length} รายการ!`);
+      addToast(`อัปโหลด Excel สำเร็จ ${runnersToInsert.length} รายการ`, false);
+      
+      // Clear data after successful insert
+      setData([]);
+    } catch (err) {
+      console.error('Supabase upload error:', err);
+      addToast(`อัปโหลดไม่สำเร็จ: ${err.message}`, true);
+      setMsg(`❌ อัปโหลดไม่สำเร็จ: ${err.message}`);
     }
   };
 
-  // Active tab state
-  const [activeTab, setActiveTab] = useState('excel'); // 'excel' | 'manual'
-
   return (
-    <div className="page active">
+    <div className="page active" style={{ padding: '24px 32px' }}>
       <div className="page-head" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1rem' }}>
         <div>
           <span className="eyebrow">Data Management</span>
           <h1 style={{ marginBottom: '4px' }}>เพิ่มข้อมูลนักวิ่ง (Import / Add)</h1>
-          <p style={{ margin: 0, fontSize: '0.9rem' }}>เพิ่มนักวิ่งรายบุคคลแบบแมนนวล หรืออัปโหลดไฟล์ Excel เพื่อนำเข้าข้อมูลทีละหลายคน</p>
+          <p style={{ margin: 0, fontSize: '0.9rem' }}>เพิ่มนักวิ่งรายบุคคล หรืออัปโหลดไฟล์ Excel เพื่อเข้าสู่ฐานข้อมูล (ตาม Event)</p>
+        </div>
+      </div>
+
+      {/* ── Event Selection Toolbar ── */}
+      <div className="card" style={{ padding: '16px 20px', marginBottom: '1.25rem', background: 'var(--bg-soft)', border: '1px solid var(--primary)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+          <label style={{ fontWeight: 600, color: 'var(--ink)' }}>1. เลือกงานวิ่ง (Event):</label>
+          <select 
+            className="search" 
+            style={{ padding: '8px 16px', minWidth: '240px', fontWeight: 600, fontSize: '0.95rem' }} 
+            value={selectedEventId} 
+            onChange={e => setSelectedEventId(e.target.value)}
+          >
+            {events.length === 0 ? (
+              <option value="">-- ไม่พบงานวิ่งในระบบ (กรุณาสร้างก่อน) --</option>
+            ) : (
+              events.map(ev => <option key={ev.id} value={ev.id}>{ev.name}</option>)
+            )}
+          </select>
+          {events.length === 0 && <span style={{ color: 'var(--warn)', fontSize: '0.85rem' }}>* ต้องสร้าง Event ก่อนอัปโหลด</span>}
         </div>
       </div>
 
@@ -137,7 +286,7 @@ export default function ImportRunners() {
               transition: 'all .15s',
             }}
           >
-            📄 นำเข้าจาก Excel
+            📄 2. นำเข้าจาก Excel
           </button>
           <button
             onClick={() => setActiveTab('manual')}
@@ -160,8 +309,8 @@ export default function ImportRunners() {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
             <h2 style={{ fontSize: '18px', margin: 0 }}>อัปโหลดไฟล์ Excel</h2>
             {data.length > 0 && (
-              <button className="btn" style={{ background: 'var(--primary)', color: '#000', display: 'flex', alignItems: 'center', gap: '6px' }} onClick={handleConfirmUpload}>
-                ✅ ยืนยันการบันทึกข้อมูล ({data.length})
+              <button className="btn" style={{ background: 'var(--primary)', color: '#000', display: 'flex', alignItems: 'center', gap: '6px' }} onClick={handleConfirmUpload} disabled={!selectedEventId}>
+                ✅ ยืนยันการบันทึกข้อมูลเข้าฐานข้อมูล ({data.length})
               </button>
             )}
           </div>
@@ -169,7 +318,7 @@ export default function ImportRunners() {
           <div style={{ border: '2px dashed var(--line)', borderRadius: '12px', padding: '40px 20px', textAlign: 'center', color: 'var(--ink-2)', background: 'var(--bg-soft)', transition: 'all 0.2s', cursor: 'pointer' }} onClick={() => document.getElementById('file-excel').click()}>
             <div style={{ fontSize: '3rem', marginBottom: '10px', opacity: 0.5 }}>📁</div>
             <p style={{ margin: '0 0 12px 0', fontSize: '15px', fontWeight: 500, color: 'var(--ink)' }}>คลิกเพื่อเลือกไฟล์ Excel (.xlsx / .xls)</p>
-            <p style={{ margin: '0 0 16px 0', fontSize: '13px', opacity: 0.8 }}>รองรับไฟล์ตารางรายชื่อนักวิ่งที่มีหัวคอลัมน์ชัดเจน</p>
+            <p style={{ margin: '0 0 16px 0', fontSize: '13px', opacity: 0.8 }}>รูปแบบตาราง: ลำดับ | คำนำหน้า | ชื่อ นามสกุล | เพศ | ระยะ | สถานะชำระ | รุ่นอายุ</p>
             <input type="file" id="file-excel" accept=".xlsx,.xls" style={{ display: 'none' }} onChange={handleExcelUpload} />
             <button className="btn" style={{ background: 'var(--border)', color: 'var(--ink)' }} onClick={(e) => { e.stopPropagation(); document.getElementById('file-excel').click(); }}>
               เลือกไฟล์ Excel
@@ -177,7 +326,7 @@ export default function ImportRunners() {
           </div>
           
           {msg && (
-            <div style={{ marginTop: '15px', padding: '12px', background: 'var(--bg-soft)', borderRadius: '8px', borderLeft: '4px solid var(--primary)', fontSize: '0.9rem', fontWeight: 500 }}>
+            <div style={{ marginTop: '15px', padding: '12px', background: 'var(--bg-soft)', borderRadius: '8px', borderLeft: '4px solid var(--primary)', fontSize: '0.9rem', fontWeight: 600 }}>
               {msg}
             </div>
           )}
@@ -196,13 +345,13 @@ export default function ImportRunners() {
                     <th style={{ borderBottom: '1px solid var(--line)', background: 'var(--bg-soft)', padding: '12px', textAlign: 'left', fontWeight: 600, color: 'var(--ink)' }}>Unit</th>
                     <th style={{ borderBottom: '1px solid var(--line)', background: 'var(--bg-soft)', padding: '12px', textAlign: 'left', fontWeight: 600, color: 'var(--ink)' }}>Category</th>
                     <th style={{ borderBottom: '1px solid var(--line)', background: 'var(--bg-soft)', padding: '12px', textAlign: 'left', fontWeight: 600, color: 'var(--ink)' }}>Status</th>
-                    <th style={{ borderBottom: '1px solid var(--line)', background: 'var(--bg-soft)', padding: '12px', textAlign: 'left', fontWeight: 600, color: 'var(--ink)' }}>Nat</th>
+                    <th style={{ borderBottom: '1px solid var(--line)', background: 'var(--bg-soft)', padding: '12px', textAlign: 'left', fontWeight: 600, color: 'var(--ink)' }}>BIB</th>
                   </tr>
                 </thead>
                 <tbody>
                   {data.map((row, idx) => (
                     <tr key={idx} style={{ background: idx % 2 === 0 ? 'transparent' : 'var(--bg-soft)', transition: 'background 0.1s' }} onMouseOver={(e) => e.currentTarget.style.background = 'var(--line)'} onMouseOut={(e) => e.currentTarget.style.background = idx % 2 === 0 ? 'transparent' : 'var(--bg-soft)'}>
-                      <td style={{ borderBottom: '1px solid var(--line)', padding: '10px 12px' }}>{row.bib}</td>
+                      <td style={{ borderBottom: '1px solid var(--line)', padding: '10px 12px' }}>{row._no}</td>
                       <td style={{ borderBottom: '1px solid var(--line)', padding: '10px 12px', color: 'var(--ink-2)' }}>{row.title}</td>
                       <td style={{ borderBottom: '1px solid var(--line)', padding: '10px 12px', fontWeight: 500 }}>{row.name}</td>
                       <td style={{ borderBottom: '1px solid var(--line)', padding: '10px 12px' }}>{row.gender}</td>
@@ -215,7 +364,7 @@ export default function ImportRunners() {
                           {row.payment_status || 'N/A'}
                         </span>
                       </td>
-                      <td style={{ borderBottom: '1px solid var(--line)', padding: '10px 12px', color: 'var(--ink-2)' }}>{row.nat}</td>
+                      <td style={{ borderBottom: '1px solid var(--line)', padding: '10px 12px', color: 'var(--warn)', fontWeight: 600, fontSize: '0.75rem' }}>NULL</td>
                     </tr>
                   ))}
                 </tbody>
@@ -248,34 +397,32 @@ export default function ImportRunners() {
             <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '16px' }}>
               <div>
                 <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '4px', fontWeight: 500, color: 'var(--ink)' }}>ชื่อ-นามสกุล <span style={{color: 'var(--warn)'}}>*</span></label>
-                <input type="text" className="search" name="name" value={formData.name} onChange={handleChange} placeholder="สมชาย ใจดี" required style={{ width: '100%', padding: '10px' }} />
+                <input type="text" className="search" name="name" value={formData.name} onChange={handleChange} placeholder="ชื่อ นามสกุล" required style={{ width: '100%', padding: '10px' }} />
               </div>
               <div>
                 <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '4px', fontWeight: 500, color: 'var(--ink)' }}>เพศ <span style={{color: 'var(--warn)'}}>*</span></label>
                 <select className="search" name="gender" value={formData.gender} onChange={handleChange} required style={{ width: '100%', padding: '10px' }}>
-                  <option value="" disabled>เลือกเพศ</option>
+                  <option value="">เลือกเพศ</option>
                   <option value="M">ชาย (Male)</option>
                   <option value="F">หญิง (Female)</option>
                 </select>
               </div>
             </div>
-            
+
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '4px', fontWeight: 500, color: 'var(--ink)' }}>รุ่นอายุ (Age Group)</label>
-                <input type="text" className="search" name="age" value={formData.age} onChange={handleChange} placeholder="เช่น 20-29" style={{ width: '100%', padding: '10px' }} />
+                <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '4px', fontWeight: 500, color: 'var(--ink)' }}>อายุ (Age)</label>
+                <input type="number" className="search" name="age" value={formData.age} onChange={handleChange} placeholder="เช่น 35" style={{ width: '100%', padding: '10px' }} />
               </div>
               <div>
                 <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '4px', fontWeight: 500, color: 'var(--ink)' }}>สัญชาติ (Nationality)</label>
                 <input type="text" className="search" name="nat" value={formData.nat} onChange={handleChange} placeholder="เช่น THAI" style={{ width: '100%', padding: '10px' }} />
               </div>
             </div>
-            
-            <div style={{ marginTop: '1rem' }}>
-              <button type="submit" className="btn" style={{ width: '100%', background: 'var(--ink)', color: '#fff', padding: '12px', fontSize: '1rem', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px' }}>
-                ✍️ บันทึกข้อมูลนักวิ่ง
-              </button>
-            </div>
+
+            <button type="submit" className="btn" style={{ background: 'var(--primary)', color: '#000', padding: '12px', marginTop: '8px', fontSize: '1rem', fontWeight: 600 }}>
+              บันทึกข้อมูล
+            </button>
           </form>
         </div>
       )}

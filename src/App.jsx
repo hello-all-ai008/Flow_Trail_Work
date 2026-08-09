@@ -14,6 +14,7 @@ import AutoBibGenerator from './pages/AutoBibGenerator';
 import RebuildBib from './pages/RebuildBib';
 import Monitor from './pages/Monitor';
 import DatabaseFlow from './pages/DatabaseFlow';
+import BibCanvas from './pages/BibCanvas';
 
 function App() {
   return (
@@ -34,6 +35,7 @@ function App() {
           <Route path="/monitor" element={<Monitor />} />
           <Route path="/auto-bib" element={<AutoBibGenerator />} />
           <Route path="/rebuild-bib" element={<RebuildBib />} />
+          <Route path="/bib-canvas" element={<BibCanvas />} />
           <Route path="/database-flow" element={<DatabaseFlow />} />
         </Routes>
       </main>
