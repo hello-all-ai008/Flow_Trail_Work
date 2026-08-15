@@ -156,7 +156,18 @@ export default function PropertiesPanel({ layers, selectedId, updateLayer }) {
                 <input type="number" className="search" style={{ width: '100%', padding: '4px' }} value={Math.round(selectedLayer.height)} onChange={(e) => handleChange(e, 'height')} />
               </div>
             </div>
-            <div>
+            
+            <div style={{ marginTop: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <input 
+                type="checkbox" 
+                id="keepRatio" 
+                checked={selectedLayer.keepRatio !== false} 
+                onChange={(e) => updateLayer(selectedLayer.id, { keepRatio: e.target.checked })} 
+              />
+              <label htmlFor="keepRatio" style={{ fontSize: '0.85rem', color: 'var(--ink)', cursor: 'pointer' }}>คงสัดส่วนรูปภาพ (Auto Size)</label>
+            </div>
+
+            <div style={{ marginTop: '12px' }}>
               <label style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>Brightness ({-1} to 1)</label>
               <input type="range" min="-1" max="1" step="0.05" style={{ width: '100%' }} value={selectedLayer.brightness || 0} onChange={(e) => handleChange(e, 'brightness')} />
             </div>

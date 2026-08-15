@@ -1,4 +1,4 @@
-﻿import { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useRace } from '../context/RaceContext';
 import { supabase } from '../lib/supabaseClient';
 
@@ -230,14 +230,24 @@ export default function EventManager() {
               </button>
               
               {formData.id && (
-                <button 
-                  type="button" 
-                  className="btn" 
-                  onClick={handleClearForm}
-                  style={{ background: 'var(--border)', color: 'var(--ink)', padding: '10px', fontSize: '1rem', fontWeight: 600, border: 'none', cursor: 'pointer' }}
-                >
-                  ยกเลิก
-                </button>
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <button 
+                    type="button" 
+                    className="btn" 
+                    onClick={() => handleDelete(formData.id, formData.name)}
+                    style={{ background: '#fee2e2', color: '#b91c1c', padding: '10px', fontSize: '1rem', fontWeight: 600, border: 'none', cursor: 'pointer' }}
+                  >
+                    ลบงานวิ่ง
+                  </button>
+                  <button 
+                    type="button" 
+                    className="btn" 
+                    onClick={handleClearForm}
+                    style={{ background: 'var(--border)', color: 'var(--ink)', padding: '10px', fontSize: '1rem', fontWeight: 600, border: 'none', cursor: 'pointer' }}
+                  >
+                    ยกเลิก
+                  </button>
+                </div>
               )}
             </div>
           </form>

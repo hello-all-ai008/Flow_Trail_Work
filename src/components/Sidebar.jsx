@@ -75,7 +75,7 @@ export default function Sidebar() {
         </NavLink>
         <NavLink to="/auto-bib" className={({isActive}) => `nav-item ${isActive ? 'active' : ''}`}>
           <ImageIcon size={17} />
-          <span className="label">Auto BIB</span>
+          <span className="label">พิมพ์ BIB จากแม่แบบ</span>
         </NavLink>
         <NavLink to="/bib-canvas" className={({isActive}) => `nav-item ${isActive ? 'active' : ''}`}>
           <PenTool size={17} />
@@ -83,7 +83,7 @@ export default function Sidebar() {
         </NavLink>
         <NavLink to="/rebuild-bib" className={({isActive}) => `nav-item ${isActive ? 'active' : ''}`}>
           <Settings2 size={17} />
-          <span className="label">Rebuild BIB</span>
+          <span className="label">Gen BIB Number</span>
         </NavLink>
         <NavLink to="/database-flow" className={({isActive}) => `nav-item ${isActive ? 'active' : ''}`}>
           <Database size={17} />

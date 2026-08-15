@@ -20,9 +20,16 @@ const CanvasImage = ({ layerProps, isSelected, onSelect, onChange }) => {
   // Apply filters if needed
   useEffect(() => {
     if (image && shapeRef.current) {
-      shapeRef.current.cache();
+      if (layerProps.brightness !== 0) {
+        shapeRef.current.clearCache();
+        shapeRef.current.cache();
+      } else {
+        shapeRef.current.clearCache();
+      }
     }
-  }, [image, layerProps.brightness]);
+  }, [image, layerProps.brightness, layerProps.width, layerProps.height]);
+
+  const { cropX, cropY, cropWidth, cropHeight, keepRatio, ...safeProps } = layerProps;
 
   return (
     <>
@@ -30,10 +37,10 @@ const CanvasImage = ({ layerProps, isSelected, onSelect, onChange }) => {
         onClick={onSelect}
         onTap={onSelect}
         ref={shapeRef}
-        {...layerProps}
+        {...safeProps}
         image={image}
         draggable
-        filters={[Konva.Filters.Brighten]}
+        filters={layerProps.brightness !== 0 ? [Konva.Filters.Brighten] : []}
         brightness={layerProps.brightness || 0}
         onDragEnd={(e) => {
           onChange({
@@ -60,6 +67,7 @@ const CanvasImage = ({ layerProps, isSelected, onSelect, onChange }) => {
       {isSelected && (
         <Transformer
           ref={trRef}
+          keepRatio={layerProps.keepRatio !== false}
           boundBoxFunc={(oldBox, newBox) => {
             if (newBox.width < 5 || newBox.height < 5) return oldBox;
             return newBox;
@@ -335,7 +343,7 @@ const CanvasTag = ({ layerProps, isSelected, onSelect, onChange }) => {
   );
 };
 
-export default function Workspace({ dimensions, zoom, setZoom, stagePos, setStagePos, layers, selectedId, setSelectedId, updateLayer, onPreview }) {
+export default function Workspace({ dimensions, zoom, setZoom, stagePos, setStagePos, layers, selectedId, setSelectedId, updateLayer, onPreview, previewRunner }) {
   const containerRef = useRef(null);
   const stageRef = useRef(null);
   const [containerSize, setContainerSize] = useState({ width: 0, height: 0 });
@@ -424,11 +432,21 @@ export default function Workspace({ dimensions, zoom, setZoom, stagePos, setStag
                 name="bg"
               />
               {layers.map((layer) => {
+                // Apply preview runner if exists
+                let renderLayer = { ...layer };
+                if (previewRunner) {
+                  if (renderLayer.type === 'text' || renderLayer.type === 'code') {
+                    if (renderLayer.text) {
+                      renderLayer.text = renderLayer.text.replace(/{NAME}/g, previewRunner.name).replace(/{BIB}/g, previewRunner.bib);
+                    }
+                  }
+                }
+
                 if (layer.type === 'text') {
                   return (
                     <CanvasText
                       key={layer.id}
-                      layerProps={layer}
+                      layerProps={renderLayer}
                       isSelected={layer.id === selectedId}
                       onSelect={() => setSelectedId(layer.id)}
                       onChange={(newAttrs) => updateLayer(layer.id, newAttrs)}
@@ -439,7 +457,7 @@ export default function Workspace({ dimensions, zoom, setZoom, stagePos, setStag
                   return (
                     <CanvasShape
                       key={layer.id}
-                      layerProps={layer}
+                      layerProps={renderLayer}
                       isSelected={layer.id === selectedId}
                       onSelect={() => setSelectedId(layer.id)}
                       onChange={(newAttrs) => updateLayer(layer.id, newAttrs)}
@@ -450,7 +468,7 @@ export default function Workspace({ dimensions, zoom, setZoom, stagePos, setStag
                   return (
                     <CanvasImage
                       key={layer.id}
-                      layerProps={layer}
+                      layerProps={renderLayer}
                       isSelected={layer.id === selectedId}
                       onSelect={() => setSelectedId(layer.id)}
                       onChange={(newAttrs) => updateLayer(layer.id, newAttrs)}
@@ -461,7 +479,7 @@ export default function Workspace({ dimensions, zoom, setZoom, stagePos, setStag
                   return (
                     <CanvasCode
                       key={layer.id}
-                      layerProps={layer}
+                      layerProps={renderLayer}
                       isSelected={layer.id === selectedId}
                       onSelect={() => setSelectedId(layer.id)}
                       onChange={(newAttrs) => updateLayer(layer.id, newAttrs)}

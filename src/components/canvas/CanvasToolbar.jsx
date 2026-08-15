@@ -1,7 +1,7 @@
 import { Download, Maximize, ZoomIn, ZoomOut } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 
-export default function CanvasToolbar({ dimensions, setDimensions, zoom, setZoom, layers }) {
+export default function CanvasToolbar({ dimensions, setDimensions, zoom, setZoom, layers, onGenerate }) {
   
   const handleWidthChange = (e) => {
     setDimensions(prev => ({ ...prev, width: Number(e.target.value) || 2035 }));
@@ -58,6 +58,10 @@ export default function CanvasToolbar({ dimensions, setDimensions, zoom, setZoom
       </div>
 
       <div style={{ display: 'flex', gap: '8px' }}>
+        <button className="btn" style={{ background: 'var(--primary)', color: '#000', padding: '6px 16px', fontWeight: 600 }} onClick={onGenerate}>
+          <Download size={16} style={{ marginRight: '6px' }} />
+          Generate BIBs
+        </button>
         <button 
           className="btn" 
           style={{ background: 'var(--primary)', color: '#000', display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 600 }}

@@ -3,6 +3,8 @@ import CanvasToolbar from '../components/canvas/CanvasToolbar';
 import LayerPanel from '../components/canvas/LayerPanel';
 import PropertiesPanel from '../components/canvas/PropertiesPanel';
 import Workspace from '../components/canvas/Workspace';
+import GenerateBibModal from '../components/canvas/GenerateBibModal';
+import { supabase } from '../lib/supabaseClient';
 import { PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, X, Download } from 'lucide-react';
 
 export default function BibCanvas() {
@@ -36,6 +38,41 @@ export default function BibCanvas() {
   // Layers State
   const [layers, setLayers] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
+  const [showGenerateModal, setShowGenerateModal] = useState(false);
+
+  // Preview Runner State
+  const [previewRunners, setPreviewRunners] = useState([]);
+  const [selectedPreviewRunner, setSelectedPreviewRunner] = useState(null);
+
+  useEffect(() => {
+    async function fetchPreviewRunners() {
+      // Fetch latest event
+      const { data: evts } = await supabase.from('events').select('id').order('start_date', { ascending: false }).limit(1);
+      if (evts && evts.length > 0) {
+        const { data: runs } = await supabase.from('runners').select('*').eq('event_id', evts[0].id).limit(100);
+        if (runs && runs.length > 0) {
+          setPreviewRunners(runs);
+        }
+      }
+    }
+    fetchPreviewRunners();
+  }, []);
+
+  // Keyboard Shortcuts (Delete layer)
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
+      
+      if ((e.key === 'Delete' || e.key === 'Backspace') && selectedId) {
+        e.preventDefault();
+        setLayers(prev => prev.filter(layer => layer.id !== selectedId));
+        setSelectedId(null);
+      }
+    };
+    
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedId]);
 
   const addLayer = (layer) => {
     const newLayers = [...layers, layer];
@@ -90,6 +127,7 @@ export default function BibCanvas() {
         zoom={zoom}
         setZoom={setZoom}
         layers={layers}
+        onGenerate={() => setShowGenerateModal(true)}
       />
 
       <div style={{ display: 'flex', gap: '1rem', flex: 1, overflow: 'hidden' }}>
@@ -102,6 +140,9 @@ export default function BibCanvas() {
             deleteLayer={deleteLayer}
             bringToFront={bringToFront}
             sendToBack={sendToBack}
+            previewRunners={previewRunners}
+            selectedPreviewRunner={selectedPreviewRunner}
+            setSelectedPreviewRunner={setSelectedPreviewRunner}
           />
         )}
 
@@ -136,6 +177,7 @@ export default function BibCanvas() {
             setSelectedId={setSelectedId}
             updateLayer={updateLayer}
             onPreview={setPreviewImage}
+            previewRunner={selectedPreviewRunner}
           />
 
           <button 
@@ -197,6 +239,15 @@ export default function BibCanvas() {
             <Download size={20} /> Download Image
           </button>
         </div>
+      )}
+      
+      {/* Generate Modal */}
+      {showGenerateModal && (
+        <GenerateBibModal 
+          onClose={() => setShowGenerateModal(false)}
+          dimensions={dimensions}
+          layers={layers}
+        />
       )}
     </div>
   );

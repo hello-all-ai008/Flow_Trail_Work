@@ -1,11 +1,18 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
+import { supabase } from '../lib/supabaseClient';
 import { useRace } from '../context/RaceContext';
-import { Filter, Save, RefreshCw, Download } from 'lucide-react';
+import { Filter, Save, RefreshCw, Download, Loader2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 export default function RebuildBib() {
-  const { runners, assignNewBibs } = useRace();
+  const { addToast } = useRace(); // Just for toast messages
+  const [events, setEvents] = useState([]);
+  const [selectedEventId, setSelectedEventId] = useState('');
   
+  const [runners, setRunners] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+
   // Filters
   const [filterCat, setFilterCat] = useState('');
   const [filterGender, setFilterGender] = useState('');
@@ -13,6 +20,30 @@ export default function RebuildBib() {
 
   // Start BIB number
   const [startBib, setStartBib] = useState('1001');
+
+  // Fetch Events
+  useEffect(() => {
+    async function fetchEvents() {
+      const { data } = await supabase.from('events').select('id, name').order('start_date', { ascending: false });
+      if (data && data.length > 0) {
+        setEvents(data);
+        setSelectedEventId(data[0].id);
+      }
+    }
+    fetchEvents();
+  }, []);
+
+  // Fetch Runners
+  useEffect(() => {
+    if (!selectedEventId) return;
+    async function fetchRunners() {
+      setLoading(true);
+      const { data } = await supabase.from('runners').select('*').eq('event_id', selectedEventId);
+      if (data) setRunners(data);
+      setLoading(false);
+    }
+    fetchRunners();
+  }, [selectedEventId]);
 
   // Dynamic filter options
   const availableCats = useMemo(() => [...new Set(runners.map(r => r.cat).filter(Boolean))].sort(), [runners]);
@@ -27,23 +58,51 @@ export default function RebuildBib() {
     });
 
     // Sort alphabetically by name
-    return result.sort((a, b) => a.name.localeCompare(b.name, 'th'));
+    return result.sort((a, b) => (a.name || '').localeCompare((b.name || ''), 'th'));
   }, [runners, filterCat, filterGender, filterAge]);
 
   const assignments = useMemo(() => {
     const base = parseInt(startBib) || 1001;
     return filteredRunners.map((r, i) => ({
-      oldBib: r.bib,
+      id: r.id, // need ID for supabase update
+      oldBib: r.bib || 'N/A', // display 'N/A' if null
       newBib: String(base + i),
       name: r.name,
       cat: r.cat
     }));
   }, [filteredRunners, startBib]);
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (assignments.length === 0) return;
     if (window.confirm(`ยืนยันการเปลี่ยนหมายเลข BIB สำหรับนักวิ่ง ${assignments.length} ท่าน?`)) {
-      assignNewBibs(assignments);
+      setSaving(true);
+      try {
+        // Prepare bulk update via upsert or individual updates
+        // Supabase REST API doesn't support bulk update natively unless using upsert
+        // We'll update sequentially or using a stored procedure. Sequential for simplicity since max is usually a few thousand.
+        // Actually, promise.all in chunks of 50 is better.
+        
+        const chunks = [];
+        for (let i = 0; i < assignments.length; i += 50) {
+          chunks.push(assignments.slice(i, i + 50));
+        }
+
+        for (const chunk of chunks) {
+          await Promise.all(
+            chunk.map(a => supabase.from('runners').update({ bib: a.newBib }).eq('id', a.id))
+          );
+        }
+        
+        addToast(`อัปเดตหมายเลข BIB สำเร็จ ${assignments.length} ท่าน`, false);
+        // Refresh runners
+        const { data } = await supabase.from('runners').select('*').eq('event_id', selectedEventId);
+        if (data) setRunners(data);
+      } catch (e) {
+        console.error(e);
+        addToast('เกิดข้อผิดพลาดในการบันทึก', true);
+      } finally {
+        setSaving(false);
+      }
     }
   };
 
@@ -52,7 +111,7 @@ export default function RebuildBib() {
       <div className="page-head" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1rem' }}>
         <div>
           <span className="eyebrow">Tools</span>
-          <h1 style={{ marginBottom: '4px' }}>Rebuild BIB Numbers</h1>
+          <h1 style={{ marginBottom: '4px' }}>Gen BIB Number</h1>
           <p style={{ margin: 0, fontSize: '0.9rem' }}>สร้างและกำหนดหมายเลข BIB ใหม่ให้กับนักวิ่งตามกลุ่มที่ต้องการ</p>
         </div>
         <div style={{ display: 'flex', gap: '8px' }}>
@@ -60,9 +119,10 @@ export default function RebuildBib() {
             className="btn" 
             style={{ background: 'var(--primary)', color: '#000', display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 600, padding: '8px 16px' }} 
             onClick={handleSave}
-            disabled={assignments.length === 0}
+            disabled={assignments.length === 0 || saving || loading}
           >
-            <Save size={16} /> Save & Assign New BIBs
+            {saving ? <Loader2 size={16} className="spin" /> : <Save size={16} />} 
+            {saving ? 'Saving...' : 'Save & Assign New BIBs'}
           </button>
           <Link to="/auto-bib" style={{ textDecoration: 'none' }}>
             <button className="btn" style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'var(--bg-soft)', color: 'var(--ink)', padding: '8px 16px' }}>
@@ -80,6 +140,15 @@ export default function RebuildBib() {
             <Filter size={16} />
             <span style={{ fontSize: '0.85rem', fontWeight: 600 }}>Filters:</span>
           </div>
+
+          <div style={{ flex: '1 1 150px', minWidth: '150px' }}>
+            <select className="search" style={{ width: '100%', padding: '6px 10px', fontSize: '0.85rem', borderColor: 'var(--primary)' }} value={selectedEventId} onChange={e => setSelectedEventId(e.target.value)}>
+              {events.length === 0 && <option value="">(ไม่มีงานวิ่ง)</option>}
+              {events.map(ev => <option key={ev.id} value={ev.id}>{ev.name}</option>)}
+            </select>
+          </div>
+
+          <div style={{ width: '1px', height: '24px', background: 'var(--border)' }}></div>
 
           <div style={{ flex: '1 1 120px', minWidth: '100px' }}>
             <select className="search" style={{ width: '100%', padding: '6px 10px', fontSize: '0.85rem' }} value={filterCat} onChange={e => setFilterCat(e.target.value)}>
@@ -148,8 +217,15 @@ export default function RebuildBib() {
               </tr>
             </thead>
             <tbody>
-              {assignments.length > 0 ? assignments.map((a, i) => (
-                <tr key={a.oldBib} style={{ background: i % 2 === 0 ? 'transparent' : 'var(--bg-soft)', transition: 'background 0.1s' }} onMouseOver={(e) => e.currentTarget.style.background = 'var(--line)'} onMouseOut={(e) => e.currentTarget.style.background = i % 2 === 0 ? 'transparent' : 'var(--bg-soft)'}>
+              {loading ? (
+                <tr>
+                  <td colSpan={5} style={{ textAlign: 'center', padding: '4rem', color: 'var(--muted)' }}>
+                    <Loader2 size={24} className="spin" style={{ margin: '0 auto 10px auto' }} />
+                    กำลังโหลดข้อมูล...
+                  </td>
+                </tr>
+              ) : assignments.length > 0 ? assignments.map((a, i) => (
+                <tr key={a.id} style={{ background: i % 2 === 0 ? 'transparent' : 'var(--bg-soft)', transition: 'background 0.1s' }} onMouseOver={(e) => e.currentTarget.style.background = 'var(--line)'} onMouseOut={(e) => e.currentTarget.style.background = i % 2 === 0 ? 'transparent' : 'var(--bg-soft)'}>
                   <td style={{ color: 'var(--muted)', padding: '10px 12px', borderBottom: '1px solid var(--line)' }}>{i + 1}</td>
                   <td style={{ fontWeight: 500, padding: '10px 12px', borderBottom: '1px solid var(--line)' }}>{a.name}</td>
                   <td style={{ padding: '10px 12px', borderBottom: '1px solid var(--line)' }}><span className="badge">{a.cat}</span></td>

@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useRace } from '../context/RaceContext';
 import { supabase } from '../lib/supabaseClient';
+import AdvancedTable from '../components/AdvancedTable';
 import * as XLSX from 'xlsx';
 
 export default function ImportRunners() {
@@ -243,6 +244,25 @@ export default function ImportRunners() {
     }
   };
 
+  const tableColumns = [
+    { key: '_no', label: 'NO' },
+    { key: 'title', label: 'Title' },
+    { key: 'name', label: 'Name' },
+    { key: 'gender', label: 'Gender' },
+    { key: 'age_group', label: 'Age Group' },
+    { key: 'distance', label: 'Distance' },
+    { key: 'unit', label: 'Unit' },
+    { key: 'cat_name', label: 'Category' },
+    { key: 'payment_status', label: 'Status', render: (val) => (
+      <span style={{ padding: '2px 8px', borderRadius: '12px', fontSize: '0.75rem', fontWeight: 600, background: val?.toLowerCase().includes('paid') ? '#dcfce7' : 'var(--border)', color: val?.toLowerCase().includes('paid') ? '#166534' : 'var(--ink)' }}>
+        {val || 'N/A'}
+      </span>
+    )},
+    { key: 'bib', label: 'BIB', render: () => (
+      <span style={{ color: 'var(--warn)', fontWeight: 600, fontSize: '0.75rem' }}>NULL</span>
+    )}
+  ];
+
   return (
     <div className="page active" style={{ padding: '24px 32px' }}>
       <div className="page-head" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1rem' }}>
@@ -332,43 +352,13 @@ export default function ImportRunners() {
           )}
 
           {data.length > 0 && (
-            <div style={{ overflowX: 'auto', marginTop: '20px', border: '1px solid var(--line)', borderRadius: '8px' }}>
-              <table style={{ borderCollapse: 'collapse', width: '100%', fontSize: '13px' }}>
-                <thead style={{ position: 'sticky', top: 0, zIndex: 1 }}>
-                  <tr>
-                    <th style={{ borderBottom: '1px solid var(--line)', background: 'var(--bg-soft)', padding: '12px', textAlign: 'left', fontWeight: 600, color: 'var(--ink)' }}>NO</th>
-                    <th style={{ borderBottom: '1px solid var(--line)', background: 'var(--bg-soft)', padding: '12px', textAlign: 'left', fontWeight: 600, color: 'var(--ink)' }}>Title</th>
-                    <th style={{ borderBottom: '1px solid var(--line)', background: 'var(--bg-soft)', padding: '12px', textAlign: 'left', fontWeight: 600, color: 'var(--ink)' }}>Name</th>
-                    <th style={{ borderBottom: '1px solid var(--line)', background: 'var(--bg-soft)', padding: '12px', textAlign: 'left', fontWeight: 600, color: 'var(--ink)' }}>Gender</th>
-                    <th style={{ borderBottom: '1px solid var(--line)', background: 'var(--bg-soft)', padding: '12px', textAlign: 'left', fontWeight: 600, color: 'var(--ink)' }}>Age Group</th>
-                    <th style={{ borderBottom: '1px solid var(--line)', background: 'var(--bg-soft)', padding: '12px', textAlign: 'left', fontWeight: 600, color: 'var(--ink)' }}>Distance</th>
-                    <th style={{ borderBottom: '1px solid var(--line)', background: 'var(--bg-soft)', padding: '12px', textAlign: 'left', fontWeight: 600, color: 'var(--ink)' }}>Unit</th>
-                    <th style={{ borderBottom: '1px solid var(--line)', background: 'var(--bg-soft)', padding: '12px', textAlign: 'left', fontWeight: 600, color: 'var(--ink)' }}>Category</th>
-                    <th style={{ borderBottom: '1px solid var(--line)', background: 'var(--bg-soft)', padding: '12px', textAlign: 'left', fontWeight: 600, color: 'var(--ink)' }}>Status</th>
-                    <th style={{ borderBottom: '1px solid var(--line)', background: 'var(--bg-soft)', padding: '12px', textAlign: 'left', fontWeight: 600, color: 'var(--ink)' }}>BIB</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.map((row, idx) => (
-                    <tr key={idx} style={{ background: idx % 2 === 0 ? 'transparent' : 'var(--bg-soft)', transition: 'background 0.1s' }} onMouseOver={(e) => e.currentTarget.style.background = 'var(--line)'} onMouseOut={(e) => e.currentTarget.style.background = idx % 2 === 0 ? 'transparent' : 'var(--bg-soft)'}>
-                      <td style={{ borderBottom: '1px solid var(--line)', padding: '10px 12px' }}>{row._no}</td>
-                      <td style={{ borderBottom: '1px solid var(--line)', padding: '10px 12px', color: 'var(--ink-2)' }}>{row.title}</td>
-                      <td style={{ borderBottom: '1px solid var(--line)', padding: '10px 12px', fontWeight: 500 }}>{row.name}</td>
-                      <td style={{ borderBottom: '1px solid var(--line)', padding: '10px 12px' }}>{row.gender}</td>
-                      <td style={{ borderBottom: '1px solid var(--line)', padding: '10px 12px' }}>{row.age_group}</td>
-                      <td style={{ borderBottom: '1px solid var(--line)', padding: '10px 12px' }}>{row.distance}</td>
-                      <td style={{ borderBottom: '1px solid var(--line)', padding: '10px 12px', color: 'var(--ink-2)' }}>{row.unit}</td>
-                      <td style={{ borderBottom: '1px solid var(--line)', padding: '10px 12px' }}>{row.cat_name}</td>
-                      <td style={{ borderBottom: '1px solid var(--line)', padding: '10px 12px' }}>
-                        <span style={{ padding: '2px 8px', borderRadius: '12px', fontSize: '0.75rem', fontWeight: 600, background: row.payment_status?.toLowerCase().includes('paid') ? '#dcfce7' : 'var(--border)', color: row.payment_status?.toLowerCase().includes('paid') ? '#166534' : 'var(--ink)' }}>
-                          {row.payment_status || 'N/A'}
-                        </span>
-                      </td>
-                      <td style={{ borderBottom: '1px solid var(--line)', padding: '10px 12px', color: 'var(--warn)', fontWeight: 600, fontSize: '0.75rem' }}>NULL</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div style={{ marginTop: '20px' }}>
+              <AdvancedTable 
+                columns={tableColumns} 
+                data={data} 
+                pageSize={50} 
+                maxHeight="400px" 
+              />
             </div>
           )}
         </div>

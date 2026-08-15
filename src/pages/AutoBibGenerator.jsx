@@ -288,7 +288,7 @@ export default function AutoBibGenerator() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
         <div>
           <span className="eyebrow">Tools</span>
-          <h1 style={{ margin: 0 }}>Auto BIB Generator</h1>
+          <h1 style={{ margin: 0 }}>พิมพ์ BIB จากแม่แบบ</h1>
         </div>
         <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
           {imageSize.width > 0 && <span style={{ fontSize: '0.78rem', color: 'var(--ink-2)' }}>📐 {imageSize.width}×{imageSize.height}</span>}

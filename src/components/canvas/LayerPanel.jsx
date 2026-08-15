@@ -1,6 +1,17 @@
 import { Type, Square, Image as ImageIcon, Plus, Trash2, ArrowUp, ArrowDown, QrCode, Barcode } from 'lucide-react';
 
-export default function LayerPanel({ layers, selectedId, setSelectedId, addLayer, deleteLayer, bringToFront, sendToBack }) {
+export default function LayerPanel({ 
+  layers, 
+  selectedId, 
+  setSelectedId, 
+  addLayer, 
+  deleteLayer, 
+  bringToFront, 
+  sendToBack,
+  previewRunners = [],
+  selectedPreviewRunner,
+  setSelectedPreviewRunner
+}) {
 
   const handleAddText = () => {
     addLayer({
@@ -42,16 +53,20 @@ export default function LayerPanel({ layers, selectedId, setSelectedId, addLayer
     const file = e.target.files[0];
     if (!file) return;
     const url = URL.createObjectURL(file);
-    addLayer({
-      id: Date.now().toString(),
-      type: 'image',
-      src: url,
-      x: 50, y: 50,
-      width: 500, height: 500,
-      name: 'Image Layer',
-      brightness: 0,
-      cropX: 0, cropY: 0, cropWidth: 0, cropHeight: 0 // 0 means no crop
-    });
+    const img = new window.Image();
+    img.onload = () => {
+      addLayer({
+        id: Date.now().toString(),
+        type: 'image',
+        src: url,
+        x: 50, y: 50,
+        width: img.width, height: img.height,
+        name: 'Image Layer',
+        brightness: 0,
+        keepRatio: true
+      });
+    };
+    img.src = url;
   };
 
   const handleQuickTag = (tagName) => {
@@ -97,6 +112,60 @@ export default function LayerPanel({ layers, selectedId, setSelectedId, addLayer
             <input type="file" accept="image/*" style={{ display: 'none' }} onChange={handleImageUpload} />
           </label>
         </div>
+        
+        <h4 style={{ margin: '16px 0 8px 0', fontSize: '0.8rem', color: 'var(--ink-2)' }}>Database Variables</h4>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+          <button className="btn" style={{ padding: '6px', fontSize: '0.75rem', background: 'var(--primary)', color: '#000', fontWeight: 600, border: 'none' }} onClick={() => {
+            addLayer({
+              id: Date.now().toString(),
+              type: 'text',
+              text: '{NAME}',
+              x: 100, y: 150,
+              fontSize: 60,
+              fontFamily: 'Inter',
+              fill: '#000000',
+              fontWeight: 'normal',
+              name: 'Name Variable'
+            });
+          }}>
+            👤 ชื่อ-สกุล
+          </button>
+          <button className="btn" style={{ padding: '6px', fontSize: '0.75rem', background: 'var(--primary)', color: '#000', fontWeight: 600, border: 'none' }} onClick={() => {
+            addLayer({
+              id: Date.now().toString(),
+              type: 'text',
+              text: '{BIB}',
+              x: 100, y: 250,
+              fontSize: 100,
+              fontFamily: 'Inter',
+              fill: '#000000',
+              fontWeight: 'bold',
+              name: 'BIB Variable'
+            });
+          }}>
+            🔢 BIB No
+          </button>
+        </div>
+
+        {previewRunners.length > 0 && (
+          <div style={{ marginTop: '12px' }}>
+            <label style={{ fontSize: '0.75rem', color: 'var(--ink-2)', marginBottom: '4px', display: 'block' }}>Preview Runner (Mock)</label>
+            <select 
+              className="search" 
+              style={{ width: '100%', fontSize: '0.8rem', padding: '6px' }}
+              value={selectedPreviewRunner ? selectedPreviewRunner.id : ''}
+              onChange={(e) => {
+                const runner = previewRunners.find(r => r.id === e.target.value);
+                setSelectedPreviewRunner(runner || null);
+              }}
+            >
+              <option value="">-- Template View --</option>
+              {previewRunners.map(r => (
+                <option key={r.id} value={r.id}>{r.bib} - {r.name}</option>
+              ))}
+            </select>
+          </div>
+        )}
 
         <div style={{ marginTop: '12px' }}>
           <span style={{ fontSize: '0.75rem', color: 'var(--muted)', marginBottom: '4px', display: 'block' }}>Quick Tags</span>
