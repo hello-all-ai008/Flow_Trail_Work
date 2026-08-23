@@ -46,13 +46,25 @@ export default function BibCanvas() {
 
   useEffect(() => {
     async function fetchPreviewRunners() {
-      // Fetch latest event
-      const { data: evts } = await supabase.from('events').select('id').order('start_date', { ascending: false }).limit(1);
-      if (evts && evts.length > 0) {
-        const { data: runs } = await supabase.from('runners').select('*').eq('event_id', evts[0].id).limit(100);
+      try {
+        const { data: runs } = await supabase.from('runners').select('*').limit(20);
         if (runs && runs.length > 0) {
           setPreviewRunners(runs);
+        } else {
+          // Provide mock data if no runners in database yet
+          setPreviewRunners([
+            { id: 'mock-1', name: 'สมชาย ใจดี', bib: '1001' },
+            { id: 'mock-2', name: 'วิภา ทิพย์พันธ์', bib: '2050' },
+            { id: 'mock-3', name: 'John Doe', bib: '5999' }
+          ]);
         }
+      } catch (err) {
+        console.error('Error fetching preview runners', err);
+        // Fallback mock data
+        setPreviewRunners([
+          { id: 'mock-1', name: 'สมชาย ใจดี', bib: '1001' },
+          { id: 'mock-2', name: 'วิภา ทิพย์พันธ์', bib: '2050' }
+        ]);
       }
     }
     fetchPreviewRunners();
@@ -219,24 +231,64 @@ export default function BibCanvas() {
         }}>
           <button 
             className="btn" 
-            style={{ position: 'absolute', top: '20px', right: '20px', background: 'transparent', color: 'white', border: '1px solid white' }}
+            style={{ 
+              position: 'absolute', top: '24px', right: '24px', 
+              background: 'rgba(255, 255, 255, 0.15)', 
+              color: 'white', 
+              border: 'none',
+              borderRadius: '50%',
+              width: '40px', height: '40px',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              backdropFilter: 'blur(4px)',
+              padding: 0
+            }}
             onClick={() => setPreviewImage(null)}
+            title="Close Preview"
           >
-            <X size={20} /> Close
+            <X size={20} />
           </button>
+
+          {previewRunners.length > 0 && (
+            <div style={{ marginBottom: '20px', display: 'flex', alignItems: 'center', gap: '12px', background: 'white', padding: '12px 20px', borderRadius: '8px' }}>
+              <span style={{ fontWeight: 600, color: 'var(--ink)' }}>เลือกข้อมูลนักวิ่งเพื่อดูตัวอย่าง:</span>
+              <select 
+                className="search" 
+                style={{ width: '250px', fontSize: '0.9rem', padding: '8px' }}
+                value={selectedPreviewRunner ? selectedPreviewRunner.id : ''}
+                onChange={(e) => {
+                  const runner = previewRunners.find(r => r.id === e.target.value);
+                  setSelectedPreviewRunner(runner || null);
+                  // Update preview after a short delay for state to settle
+                  setTimeout(() => window.dispatchEvent(new Event('export-canvas')), 100);
+                }}
+              >
+                <option value="">-- ไม่ใช้ข้อมูลนักวิ่ง --</option>
+                {previewRunners.map(r => (
+                  <option key={r.id} value={r.id}>{r.bib} - {r.name}</option>
+                ))}
+              </select>
+            </div>
+          )}
           
           <img 
             src={previewImage} 
             alt="Preview" 
-            style={{ maxWidth: '100%', maxHeight: 'calc(100% - 80px)', objectFit: 'contain', boxShadow: '0 8px 32px rgba(0,0,0,0.5)' }} 
+            style={{ maxWidth: '100%', maxHeight: 'calc(100% - 140px)', objectFit: 'contain', boxShadow: '0 8px 32px rgba(0,0,0,0.5)' }} 
           />
           
           <button 
             className="btn" 
-            style={{ marginTop: '20px', background: 'var(--primary)', color: '#000', display: 'flex', alignItems: 'center', gap: '8px', fontSize: '1rem', fontWeight: 600, padding: '12px 24px' }}
+            style={{ 
+              marginTop: '24px', 
+              display: 'flex', alignItems: 'center', gap: '8px', 
+              fontSize: '15px', fontWeight: 500, 
+              padding: '10px 24px',
+              background: 'white',
+              color: 'var(--ink)'
+            }}
             onClick={handleDownloadPreview}
           >
-            <Download size={20} /> Download Image
+            <Download size={18} /> Download Image
           </button>
         </div>
       )}

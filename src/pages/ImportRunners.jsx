@@ -13,7 +13,7 @@ export default function ImportRunners() {
   const [headers, setHeaders] = useState([]);
   const [msg, setMsg] = useState('');
   const [activeTab, setActiveTab] = useState('excel'); // 'excel' | 'manual'
-  
+
   // New Multi-Event State
   const [events, setEvents] = useState([]);
   const [selectedEventId, setSelectedEventId] = useState('');
@@ -26,7 +26,7 @@ export default function ImportRunners() {
           .from('events') // PostgreSQL tables are lowercase unless quoted
           .select('id, name')
           .order('start_date', { ascending: false });
-          
+
         if (error) {
           // Fallback if 'events' table doesn't exist yet (e.g. not migrated)
           console.warn('Could not fetch events:', error);
@@ -83,7 +83,7 @@ export default function ImportRunners() {
   const handleExcelUpload = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
-    
+
     // Clear previous input so you can upload the same file again if needed
     e.target.value = null;
 
@@ -94,7 +94,7 @@ export default function ImportRunners() {
       const wsname = wb.SheetNames[0];
       const ws = wb.Sheets[wsname];
       const json = XLSX.utils.sheet_to_json(ws, { header: 1 });
-      
+
       if (json.length === 0) {
         setMsg('ไฟล์ไม่มีข้อมูล');
         return;
@@ -105,12 +105,12 @@ export default function ImportRunners() {
         const title = String(row[1] || '').trim();
         const fullName = String(row[2] || '').trim();
         const name = fullName;
-        
+
         const rawCat = String(row[4] || '').trim();
         let distance = null;
         let unit = '';
         let cat_name = rawCat;
-        
+
         // Match e.g., "10 KM : Hard Rock"
         const catMatch = rawCat.match(/^([\d.]+)\s*([a-zA-Z]+)\s*:\s*(.*)$/);
         if (catMatch) {
@@ -118,7 +118,7 @@ export default function ImportRunners() {
           unit = catMatch[2];
           cat_name = catMatch[3].trim();
         }
-        
+
         return {
           _no: String(row[0] || ''), // Store NO just for display
           bib: null, // Left as null for auto-gen later
@@ -156,7 +156,7 @@ export default function ImportRunners() {
       // 1. Find all unique categories from the parsed data
       const uniqueCats = [];
       const catMap = new Map();
-      
+
       data.forEach(row => {
         if (!catMap.has(row.cat)) {
           catMap.set(row.cat, {
@@ -199,7 +199,7 @@ export default function ImportRunners() {
           .from('categories')
           .insert(newCatsToInsert)
           .select('id, name');
-        
+
         if (insertCatsError) throw insertCatsError;
         insertedCats.forEach(c => existingCatMap.set(c.name, c.id));
       }
@@ -234,7 +234,7 @@ export default function ImportRunners() {
 
       setMsg(`✅ อัปโหลด Excel เข้า Database สำเร็จ ${runnersToInsert.length} รายการ!`);
       addToast(`อัปโหลด Excel สำเร็จ ${runnersToInsert.length} รายการ`, false);
-      
+
       // Clear data after successful insert
       setData([]);
     } catch (err) {
@@ -250,17 +250,21 @@ export default function ImportRunners() {
     { key: 'name', label: 'Name' },
     { key: 'gender', label: 'Gender' },
     { key: 'age_group', label: 'Age Group' },
-    { key: 'distance', label: 'Distance' },
-    { key: 'unit', label: 'Unit' },
-    { key: 'cat_name', label: 'Category' },
-    { key: 'payment_status', label: 'Status', render: (val) => (
-      <span style={{ padding: '2px 8px', borderRadius: '12px', fontSize: '0.75rem', fontWeight: 600, background: val?.toLowerCase().includes('paid') ? '#dcfce7' : 'var(--border)', color: val?.toLowerCase().includes('paid') ? '#166534' : 'var(--ink)' }}>
-        {val || 'N/A'}
-      </span>
-    )},
-    { key: 'bib', label: 'BIB', render: () => (
-      <span style={{ color: 'var(--warn)', fontWeight: 600, fontSize: '0.75rem' }}>NULL</span>
-    )}
+    { key: 'distance', label: 'Distance', defaultWidth: 150 },
+    { key: 'unit', label: 'Unit', defaultWidth: 150 },
+    { key: 'cat_name', label: 'Category', defaultWidth: 200 },
+    {
+      key: 'payment_status', label: 'Status', defaultWidth: 180, render: (val) => (
+        <span style={{ padding: '2px 8px', borderRadius: '12px', fontSize: '0.75rem', fontWeight: 600, background: val?.toLowerCase().includes('paid') ? '#dcfce7' : 'var(--border)', color: val?.toLowerCase().includes('paid') ? '#166534' : 'var(--ink)' }}>
+          {val || 'N/A'}
+        </span>
+      )
+    },
+    {
+      key: 'bib', label: 'BIB', defaultWidth: 150, render: () => (
+        <span style={{ color: 'var(--warn)', fontWeight: 600, fontSize: '0.75rem' }}>NULL</span>
+      )
+    }
   ];
 
   return (
@@ -277,10 +281,10 @@ export default function ImportRunners() {
       <div className="card" style={{ padding: '16px 20px', marginBottom: '1.25rem', background: 'var(--bg-soft)', border: '1px solid var(--primary)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
           <label style={{ fontWeight: 600, color: 'var(--ink)' }}>1. เลือกงานวิ่ง (Event):</label>
-          <select 
-            className="search" 
-            style={{ padding: '8px 16px', minWidth: '240px', fontWeight: 600, fontSize: '0.95rem' }} 
-            value={selectedEventId} 
+          <select
+            className="search"
+            style={{ padding: '8px 16px', minWidth: '240px', fontWeight: 600, fontSize: '0.95rem' }}
+            value={selectedEventId}
             onChange={e => setSelectedEventId(e.target.value)}
           >
             {events.length === 0 ? (
@@ -344,7 +348,7 @@ export default function ImportRunners() {
               เลือกไฟล์ Excel
             </button>
           </div>
-          
+
           {msg && (
             <div style={{ marginTop: '15px', padding: '12px', background: 'var(--bg-soft)', borderRadius: '8px', borderLeft: '4px solid var(--primary)', fontSize: '0.9rem', fontWeight: 600 }}>
               {msg}
@@ -353,11 +357,11 @@ export default function ImportRunners() {
 
           {data.length > 0 && (
             <div style={{ marginTop: '20px' }}>
-              <AdvancedTable 
-                columns={tableColumns} 
-                data={data} 
-                pageSize={50} 
-                maxHeight="400px" 
+              <AdvancedTable
+                columns={tableColumns}
+                data={data}
+                pageSize={50}
+                maxHeight="600px"
               />
             </div>
           )}
@@ -371,26 +375,26 @@ export default function ImportRunners() {
             <h2 style={{ fontSize: '18px', margin: '0 0 8px 0' }}>เพิ่มรายบุคคล</h2>
             <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--ink-2)' }}>กรอกข้อมูลนักวิ่งเพื่อเพิ่มเข้าสู่ระบบโดยตรง</p>
           </div>
-          
+
           <form style={{ display: 'flex', flexDirection: 'column', gap: '16px' }} onSubmit={handleManualSubmit}>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '4px', fontWeight: 500, color: 'var(--ink)' }}>BIB <span style={{color: 'var(--warn)'}}>*</span></label>
+                <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '4px', fontWeight: 500, color: 'var(--ink)' }}>BIB <span style={{ color: 'var(--warn)' }}>*</span></label>
                 <input type="text" className="search" name="bib" value={formData.bib} onChange={handleChange} placeholder="เช่น 1001" required style={{ width: '100%', padding: '10px' }} />
               </div>
               <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '4px', fontWeight: 500, color: 'var(--ink)' }}>ระยะทาง (Category) <span style={{color: 'var(--warn)'}}>*</span></label>
+                <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '4px', fontWeight: 500, color: 'var(--ink)' }}>ระยะทาง (Category) <span style={{ color: 'var(--warn)' }}>*</span></label>
                 <input type="text" className="search" name="cat" value={formData.cat} onChange={handleChange} placeholder="เช่น MKT10" required style={{ width: '100%', padding: '10px' }} />
               </div>
             </div>
-            
+
             <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '16px' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '4px', fontWeight: 500, color: 'var(--ink)' }}>ชื่อ-นามสกุล <span style={{color: 'var(--warn)'}}>*</span></label>
+                <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '4px', fontWeight: 500, color: 'var(--ink)' }}>ชื่อ-นามสกุล <span style={{ color: 'var(--warn)' }}>*</span></label>
                 <input type="text" className="search" name="name" value={formData.name} onChange={handleChange} placeholder="ชื่อ นามสกุล" required style={{ width: '100%', padding: '10px' }} />
               </div>
               <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '4px', fontWeight: 500, color: 'var(--ink)' }}>เพศ <span style={{color: 'var(--warn)'}}>*</span></label>
+                <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '4px', fontWeight: 500, color: 'var(--ink)' }}>เพศ <span style={{ color: 'var(--warn)' }}>*</span></label>
                 <select className="search" name="gender" value={formData.gender} onChange={handleChange} required style={{ width: '100%', padding: '10px' }}>
                   <option value="">เลือกเพศ</option>
                   <option value="M">ชาย (Male)</option>

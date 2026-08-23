@@ -145,6 +145,34 @@ export default function LayerPanel({
           }}>
             🔢 BIB No
           </button>
+          <button className="btn" style={{ padding: '6px', fontSize: '0.75rem', background: 'var(--bg-soft)', border: '1px solid var(--border)' }} onClick={() => {
+            addLayer({
+              id: Date.now().toString(), type: 'text', text: '{CAT}', x: 100, y: 350, fontSize: 40, fontFamily: 'Inter', fill: '#000000', name: 'Category Var'
+            });
+          }}>
+            📍 ระยะทาง (CAT)
+          </button>
+          <button className="btn" style={{ padding: '6px', fontSize: '0.75rem', background: 'var(--bg-soft)', border: '1px solid var(--border)' }} onClick={() => {
+            addLayer({
+              id: Date.now().toString(), type: 'text', text: '{GENDER}', x: 100, y: 400, fontSize: 40, fontFamily: 'Inter', fill: '#000000', name: 'Gender Var'
+            });
+          }}>
+            ⚥ เพศ (GENDER)
+          </button>
+          <button className="btn" style={{ padding: '6px', fontSize: '0.75rem', background: 'var(--bg-soft)', border: '1px solid var(--border)' }} onClick={() => {
+            addLayer({
+              id: Date.now().toString(), type: 'text', text: '{AGE}', x: 100, y: 450, fontSize: 40, fontFamily: 'Inter', fill: '#000000', name: 'Age Var'
+            });
+          }}>
+            🎂 อายุ (AGE)
+          </button>
+          <button className="btn" style={{ padding: '6px', fontSize: '0.75rem', background: 'var(--bg-soft)', border: '1px solid var(--border)' }} onClick={() => {
+            addLayer({
+              id: Date.now().toString(), type: 'text', text: '{NAT}', x: 100, y: 500, fontSize: 40, fontFamily: 'Inter', fill: '#000000', name: 'Nationality Var'
+            });
+          }}>
+            🌎 สัญชาติ (NAT)
+          </button>
         </div>
 
         {previewRunners.length > 0 && (

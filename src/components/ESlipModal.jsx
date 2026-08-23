@@ -37,34 +37,50 @@ export default function ESlipModal({ runner, overallRank, catRank, onClose }) {
         <div className="hr"></div>
         
         <div className="row">
-          <span>Start</span>
-          <span>{fmtTime(runner.checkin)}</span>
+          <span>Official Gun Start</span>
+          <span style={{ fontFamily: 'var(--mono)' }}>{runner.categoryStartTimeStr || fmtTime(runner.gunStartTime) || '—'}</span>
         </div>
-        {Object.entries(runner.cps).map(([cp, ts]) => (
+        <div className="row">
+          <span>Check-in Scan</span>
+          <span style={{ fontFamily: 'var(--mono)' }}>{fmtTime(runner.checkin)}</span>
+        </div>
+        {runner.cps && Object.entries(runner.cps).map(([cp, ts]) => (
           <div className="row" key={cp}>
             <span>{cp}</span>
-            <span>{fmtTime(ts)}</span>
+            <span style={{ fontFamily: 'var(--mono)' }}>{fmtTime(ts)}</span>
           </div>
         ))}
         <div className="row">
           <span>Finish</span>
-          <span>{fmtTime(runner.finish)}</span>
+          <span style={{ fontFamily: 'var(--mono)', fontWeight: 600 }}>{fmtTime(runner.finish)}</span>
         </div>
         
         <div className="hr"></div>
         
-        <div className="rank">
-          <div style={{color: 'var(--ink-2)', fontSize: '11px', textTransform: 'uppercase', marginBottom: '4px'}}>Total Time</div>
-          <div style={{fontSize: '24px'}}>{fmtDur(runner.finish - runner.checkin)}</div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', margin: '14px 0' }}>
+          <div style={{ background: 'var(--bg-soft)', padding: '10px', borderRadius: '10px', textAlign: 'center', border: '1px solid var(--line)' }}>
+            <div style={{ color: 'var(--ink-2)', fontSize: '11px', textTransform: 'uppercase', marginBottom: '2px' }}>Gun Time (Official)</div>
+            <div style={{ fontSize: '18px', fontWeight: 700, fontFamily: 'var(--mono)' }}>
+              {runner.finish && (runner.gunStartTime || runner.checkin) 
+                ? fmtDur(runner.finish - (runner.gunStartTime || runner.checkin)) 
+                : '—'}
+            </div>
+          </div>
+          <div style={{ background: 'var(--bg-soft)', padding: '10px', borderRadius: '10px', textAlign: 'center', border: '1px solid var(--line)' }}>
+            <div style={{ color: 'var(--ink-2)', fontSize: '11px', textTransform: 'uppercase', marginBottom: '2px' }}>Chip Time (Net)</div>
+            <div style={{ fontSize: '18px', fontWeight: 700, fontFamily: 'var(--mono)', color: 'var(--start)' }}>
+              {runner.finish && runner.checkin ? fmtDur(runner.finish - runner.checkin) : '—'}
+            </div>
+          </div>
         </div>
         
-        <div style={{display: 'flex', gap: '10px', marginTop: '12px'}}>
+        <div style={{display: 'flex', gap: '10px', marginTop: '6px'}}>
           <div style={{flex: 1, background: 'var(--bg-soft)', padding: '10px', borderRadius: '10px', textAlign: 'center'}}>
-            <div style={{fontSize: '11px', color: 'var(--ink-2)'}}>Overall</div>
+            <div style={{fontSize: '11px', color: 'var(--ink-2)'}}>Overall Rank</div>
             <div style={{fontSize: '18px', fontWeight: 600}}>#{overallRank}</div>
           </div>
           <div style={{flex: 1, background: 'var(--bg-soft)', padding: '10px', borderRadius: '10px', textAlign: 'center'}}>
-            <div style={{fontSize: '11px', color: 'var(--ink-2)'}}>Category</div>
+            <div style={{fontSize: '11px', color: 'var(--ink-2)'}}>Category Rank</div>
             <div style={{fontSize: '18px', fontWeight: 600}}>#{catRank}</div>
           </div>
         </div>

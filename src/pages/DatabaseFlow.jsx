@@ -155,6 +155,15 @@ export default function DatabaseFlow() {
                     string pin "รหัสส่วนตัว (PIN) 4-6 หลัก"
                 }
 
+                STAFF {
+                    uuid id PK "รหัสเจ้าหน้าที่/ผู้สแกน"
+                    uuid event_id FK "nullable (ผูกเฉพาะงาน หรือใช้ร่วมกัน)"
+                    string name "ชื่อเจ้าหน้าที่/Marshal"
+                    string role "MARSHAL|TIMING_CREW|ADMIN|VOLUNTEER"
+                    string status "ACTIVE|INACTIVE"
+                    timestamp created_at
+                }
+
                 ACTION_LOGS {
                     uuid id PK "รหัสการบันทึกประวัติ"
                     uuid admin_id FK "อ้างอิงคนที่ทำรายการ"
@@ -166,6 +175,7 @@ export default function DatabaseFlow() {
                 EVENTS ||--o{ STATIONS : "has_stations"
                 EVENTS ||--o{ LOCATIONS : "has_locations"
                 EVENTS ||--o{ RUNNERS : "has_registrations"
+                EVENTS ||--o{ STAFF : "assigns_staff"
                 USERS ||--o{ RUNNERS : "registers_for"
                 RUNNERS ||--o{ SCAN_LOGS : "has"
                 CATEGORIES ||--|{ RUNNERS : "contains"
@@ -173,6 +183,7 @@ export default function DatabaseFlow() {
                 LOCATIONS ||--o{ SCAN_LOGS : "happens_at"
                 CATEGORIES ||--o{ CHECKPOINT : "defines_route"
                 STATIONS ||--o{ CHECKPOINT : "used_in"
+                STAFF ||--o{ SCAN_LOGS : "records_by"
                 ADMIN_USERS ||--o{ ACTION_LOGS : "performs"`}
           </div>
 
@@ -302,14 +313,28 @@ export default function DatabaseFlow() {
                   <tr><td><span className="code">location_id</span></td><td>UUID (FK)</td><td>อ้างอิงสถานที่สแกน (LOCATIONS.id)</td></tr>
                   <tr><td><span className="code">scan_time</span></td><td>TIMESTAMP</td><td>เวลาที่สแกน</td></tr>
                   <tr><td><span className="code">is_valid</span></td><td>BOOLEAN</td><td>สถานะการสแกนว่าถูกต้องหรือไม่</td></tr>
-                  <tr><td><span className="code">scanned_by</span></td><td>VARCHAR</td><td>ผู้ทำการสแกนให้ (nullable)</td></tr>
+                  <tr><td><span className="code">scanned_by</span></td><td>VARCHAR</td><td>ผู้ทำการสแกนให้ (อ้างอิงชื่อ STAFF หรือกรอกตรง)</td></tr>
                   <tr><td><span className="code">note</span></td><td>VARCHAR</td><td>หมายเหตุเพิ่มเติม</td></tr>
                   <tr><td><span className="code">created_at</span></td><td>TIMESTAMP</td><td>เวลาที่สร้างข้อมูล</td></tr>
                   <tr><td><span className="code">updated_at</span></td><td>TIMESTAMP</td><td>เวลาที่อัปเดตข้อมูลล่าสุด</td></tr>
               </tbody>
           </table>
 
-          <h3>2.9 ADMIN_USERS (ผู้ดูแลระบบ) <span className="badge">NEW</span></h3>
+          <h3>2.9 STAFF (เจ้าหน้าที่ / ผู้สแกนจุดตรวจ) <span className="badge">NEW</span></h3>
+          <p style={{ fontSize: '14px', color: '#555' }}>เก็บรายชื่อเจ้าหน้าที่, กรรมการ, Marshal ประจำจุด สำหรับเลือกและบันทึกลงในประวัติการสแกน</p>
+          <table>
+              <tbody>
+                  <tr><th>Field Name</th><th>Data Type</th><th>Description</th></tr>
+                  <tr><td><span className="code">id</span></td><td>UUID (PK)</td><td>รหัสเจ้าหน้าที่</td></tr>
+                  <tr><td><span className="code">event_id</span></td><td>UUID (FK)</td><td>อ้างอิงงานวิ่ง (nullable - ถ้าใช้งานร่วมกันข้ามงาน)</td></tr>
+                  <tr><td><span className="code">name</span></td><td>VARCHAR</td><td>ชื่อเจ้าหน้าที่ / Marshal (เช่น &quot;สมชาย (Marshal 1)&quot;)</td></tr>
+                  <tr><td><span className="code">role</span></td><td>VARCHAR</td><td>บทบาท (ADMIN, MARSHAL, CHECKIN_CREW, FINISH_JUDGE)</td></tr>
+                  <tr><td><span className="code">status</span></td><td>VARCHAR</td><td>สถานะ (ACTIVE, INACTIVE)</td></tr>
+                  <tr><td><span className="code">created_at</span></td><td>TIMESTAMP</td><td>เวลาที่เพิ่มข้อมูล</td></tr>
+              </tbody>
+          </table>
+
+          <h3>2.10 ADMIN_USERS (ผู้ดูแลระบบ) <span className="badge">NEW</span></h3>
           <p style={{ fontSize: '14px', color: '#555' }}>เก็บข้อมูลผู้ดูแลระบบและรหัส PIN สำหรับยืนยันตัวตนทำรายการสำคัญ (เช่น Rebuild BIB หรือลบข้อมูล)</p>
           <table>
               <tbody>
@@ -320,7 +345,7 @@ export default function DatabaseFlow() {
               </tbody>
           </table>
 
-          <h3>2.10 ACTION_LOGS (ประวัติการทำรายการสำคัญ) <span className="badge">NEW</span></h3>
+          <h3>2.11 ACTION_LOGS (ประวัติการทำรายการสำคัญ) <span className="badge">NEW</span></h3>
           <p style={{ fontSize: '14px', color: '#555' }}>เก็บประวัติเมื่อมีการทำงานสำคัญๆ เพื่อใช้ตรวจสอบย้อนหลังว่าใครเป็นคนทำรายการ</p>
           <table>
               <tbody>
@@ -332,12 +357,34 @@ export default function DatabaseFlow() {
               </tbody>
           </table>
 
-          <h2>3. Data Flow (รองรับหลายงานวิ่ง)</h2>
+          <h2>3. SQL Setup Script สำหรับ Supabase</h2>
+          <p style={{ fontSize: '14px', color: '#555' }}>สามารถ Copy คำสั่ง SQL ด้านล่างนี้ไปวางใน <strong>Supabase SQL Editor</strong> เพื่อสร้างตาราง <span className="code">staff</span> และข้อมูลเริ่มต้นได้ทันที:</p>
+          <pre style={{ background: '#1e293b', color: '#f8fafc', padding: '16px', borderRadius: '8px', overflowX: 'auto', fontSize: '13px', lineHeight: '1.5' }}>
+{`-- สร้างตาราง staff เก็บรายชื่อเจ้าหน้าที่ / คนสแกน
+CREATE TABLE IF NOT EXISTS public.staff (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    event_id UUID REFERENCES public.events(id) ON DELETE CASCADE,
+    name VARCHAR(255) NOT NULL,
+    role VARCHAR(50) DEFAULT 'MARSHAL',
+    status VARCHAR(20) DEFAULT 'ACTIVE',
+    created_at TIMESTAMPTZ DEFAULT now()
+);
+
+-- เพิ่มรายชื่อเจ้าหน้าที่เริ่มต้น (Default Staff)
+INSERT INTO public.staff (name, role, status) VALUES
+('แอดมิน (Admin)', 'ADMIN', 'ACTIVE'),
+('เจ้าหน้าที่จุดสตาร์ท (Start Crew)', 'CHECKIN_CREW', 'ACTIVE'),
+('Marshal จุด A1', 'MARSHAL', 'ACTIVE'),
+('Marshal จุด A2', 'MARSHAL', 'ACTIVE'),
+('กรรมการเส้นชัย (Finish Judge)', 'FINISH_JUDGE', 'ACTIVE');`}
+          </pre>
+
+          <h2>4. Data Flow (รองรับหลายงานวิ่ง & บันทึกผู้สแกน)</h2>
           <ol>
-              <li><strong>การสร้างงานวิ่ง (Event Setup):</strong> Admin สร้าง <span className="code">EVENTS</span> ใหม่ กำหนด <span className="code">CATEGORIES</span>, <span className="code">STATIONS</span> และผูก <span className="code">CHECKPOINT</span> ของงานนั้นๆ</li>
-              <li><strong>การสมัคร (Registration):</strong> นักวิ่ง <span className="code">USERS</span> กดสมัครงานวิ่ง ข้อมูลจะถูกสร้างใน <span className="code">RUNNERS</span> โดยผูกกับ <span className="code">event_id</span> และ <span className="code">category_id</span> (อาจจะยังไม่มี bib จนกว่าจะชำระเงินหรือระบุให้)</li>
-              <li><strong>เช็คอินหน้างาน:</strong> ค้นหาประวัติการสมัครในงานนั้น คอนเฟิร์มการมารับอุปกรณ์และทำการจับคู่ <span className="code">rfid_tag</span> เข้ากับ <span className="code">RUNNERS.id</span></li>
-              <li><strong>การแข่งขัน (Race Day):</strong> เวลาสแกนที่จุดต่างๆ ข้อมูลจะถูกบันทึกใน <span className="code">SCAN_LOGS</span> โดยระบบจะรู้ได้ทันทีว่า <span className="code">runner_id</span> นี้แข่งอยู่ในงานอะไร ระยะอะไร ทำให้สามารถตรวจสอบลำดับจุดสแกนได้อย่างถูกต้อง</li>
+              <li><strong>การสร้างงานวิ่ง (Event Setup):</strong> Admin สร้าง <span className="code">EVENTS</span> ใหม่ กำหนด <span className="code">CATEGORIES</span>, <span className="code">STATIONS</span>, ผูก <span className="code">CHECKPOINT</span> และกำหนดรายชื่อเจ้าหน้าที่ <span className="code">STAFF</span> ประจำงาน</li>
+              <li><strong>การสมัคร (Registration):</strong> นักวิ่ง <span className="code">USERS</span> กดสมัครงานวิ่ง ข้อมูลจะถูกสร้างใน <span className="code">RUNNERS</span> โดยผูกกับ <span className="code">event_id</span> และ <span className="code">category_id</span></li>
+              <li><strong>การเลือกตัวตนผู้สแกน (Scanner Operator):</strong> ที่จุดสแกน (Check-in, CP, Finish) เจ้าหน้าที่จะเลือกชื่อตัวเองจาก <span className="code">STAFF</span> (หรือกดเพิ่มชื่อใหม่ได้ทันที)</li>
+              <li><strong>การแข่งขัน (Race Day):</strong> เมื่อสแกนบาร์โค้ด ข้อมูลจะบันทึกลงใน <span className="code">SCAN_LOGS</span> พร้อมระบุ <span className="code">scanned_by</span> และ <span className="code">checked_in_by</span> ว่าใครเป็นผู้ทำการสแกน</li>
           </ol>
         </div>
       </div>

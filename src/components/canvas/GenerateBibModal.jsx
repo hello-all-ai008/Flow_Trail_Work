@@ -112,7 +112,13 @@ export default function GenerateBibModal({ onClose, dimensions, layers }) {
         }
         else if (layer.type === 'text') {
           let text = layer.text || '';
-          text = text.replace(/{NAME}/g, r.name).replace(/{BIB}/g, r.bib);
+          text = text
+            .replace(/{NAME}/g, r.name || '')
+            .replace(/{BIB}/g, r.bib || '')
+            .replace(/{CAT}/g, r.cat || '')
+            .replace(/{GENDER}/g, r.gender || '')
+            .replace(/{AGE}/g, r.age || '')
+            .replace(/{NAT}/g, r.nat || '');
           
           ctx.save();
           ctx.textBaseline = 'top';
@@ -133,7 +139,13 @@ export default function GenerateBibModal({ onClose, dimensions, layers }) {
         }
         else if (layer.type === 'code') {
           let text = layer.text || '';
-          text = text.replace(/{NAME}/g, r.name).replace(/{BIB}/g, r.bib);
+          text = text
+            .replace(/{NAME}/g, r.name || '')
+            .replace(/{BIB}/g, r.bib || '')
+            .replace(/{CAT}/g, r.cat || '')
+            .replace(/{GENDER}/g, r.gender || '')
+            .replace(/{AGE}/g, r.age || '')
+            .replace(/{NAT}/g, r.nat || '');
           
           if (layer.codeType === 'qrcode') {
             try {

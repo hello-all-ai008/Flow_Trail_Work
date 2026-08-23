@@ -10,7 +10,13 @@ import JsBarcode from 'jsbarcode';
 function PreviewElement({ item, scale, onMouseDown, dragItem }) {
   const [imgSrc, setImgSrc] = useState(null);
   
-  const textToDraw = item.text.replace(/{BIB}/g, '9999').replace(/{NAME}/g, 'Somchai Jaidee');
+  let textToDraw = item.text
+    .replace(/{BIB}/g, '9999')
+    .replace(/{NAME}/g, 'Somchai Jaidee')
+    .replace(/{CAT}/g, '42K')
+    .replace(/{GENDER}/g, 'M')
+    .replace(/{AGE}/g, '30-39')
+    .replace(/{NAT}/g, 'THAI');
 
   useEffect(() => {
     if (item.type === 'qr') {
@@ -211,7 +217,13 @@ export default function AutoBibGenerator() {
       ctx.fillText(r.name, nameStyle.x, nameStyle.y);
 
       for (const t of customTexts) {
-        let textToDraw = t.text.replace(/{BIB}/g, r.bib).replace(/{NAME}/g, r.name);
+        let textToDraw = t.text
+          .replace(/{BIB}/g, r.bib || '')
+          .replace(/{NAME}/g, r.name || '')
+          .replace(/{CAT}/g, r.cat || '')
+          .replace(/{GENDER}/g, r.gender || '')
+          .replace(/{AGE}/g, r.age || '')
+          .replace(/{NAT}/g, r.nat || '');
         if (t.type === 'qr') {
           try {
             const qrUrl = await QRCode.toDataURL(textToDraw, { margin: 1, width: Math.max(50, t.fontSize * 3) });

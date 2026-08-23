@@ -4,6 +4,7 @@ import {
   LayoutDashboard, 
   Users, 
   UserPlus, 
+  UserCheck,
   Trophy, 
   History, 
   MonitorPlay,
@@ -64,6 +65,10 @@ export default function Sidebar() {
         <NavLink to="/events" className={({isActive}) => `nav-item ${isActive ? 'active' : ''}`}>
           <CalendarDays size={17} />
           <span className="label">จัดการงานวิ่ง (Events)</span>
+        </NavLink>
+        <NavLink to="/staff" className={({isActive}) => `nav-item ${isActive ? 'active' : ''}`}>
+          <UserCheck size={17} />
+          <span className="label">จัดการคนสแกน/เจ้าหน้าที่</span>
         </NavLink>
         <NavLink to="/runners" className={({isActive}) => `nav-item ${isActive ? 'active' : ''}`}>
           <Users size={17} />

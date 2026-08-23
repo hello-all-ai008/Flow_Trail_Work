@@ -2,8 +2,16 @@ import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react'
 import { ArrowUp, ArrowDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, X, Filter, ArrowUpDown, GripVertical, Search, Pin, Download } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { cn } from '../lib/utils';
+import './AdvancedTable.css';
 
-const AdvancedTable = ({ columns: initialColumns, data, groupBy = null, pageSize: initialPageSize = 50, externalCurrentPage = null, onPageChange = null, className = "", maxHeight = 'calc(100vh - 280px)' }) => {
+const AdvancedTable = ({ columns: rawColumns = [], data, groupBy = null, pageSize: initialPageSize = 50, externalCurrentPage = null, onPageChange = null, className = "", maxHeight = 'calc(100vh - 280px)' }) => {
+    // Normalize columns
+    const initialColumns = useMemo(() => (rawColumns || []).map((col, idx) => ({
+        ...col,
+        key: col.key || col.accessor || col.id || `col_${idx}`,
+        label: col.label ?? col.header ?? col.name ?? col.key ?? ''
+    })), [rawColumns]);
+
     // State
     const [sortConfig, setSortConfig] = useState(null); // { key, direction }
     const [filters, setFilters] = useState({}); // { key: [selectedValues] }
@@ -364,16 +372,18 @@ const AdvancedTable = ({ columns: initialColumns, data, groupBy = null, pageSize
     });
     const lastFrozenKey = frozenColumns.length > 0 ? frozenColumns[frozenColumns.length - 1] : null;
 
+    const totalColumnsWidth = columns.reduce((sum, col) => sum + (columnWidths[col.key] || 140), 0);
+
     return (
-        <div className={cn("bg-white rounded-2xl border border-slate-200 flex flex-col relative w-full shadow-sm", className)} style={{ height: maxHeight }}>
+        <div className={cn("flex flex-col relative w-full", className)} style={{ height: maxHeight, background: 'var(--bg)', minWidth: 0, maxWidth: '100%', overflow: 'hidden', borderRadius: '10px', border: '1px solid var(--line)' }}>
 
             {/* Toolbar */}
-            <div className="p-3 border-b border-slate-200 flex items-center justify-between bg-slate-50/50 rounded-t-2xl">
-                <div className="flex items-center gap-4">
-                    <span className="text-sm text-slate-500">
-                        <span className="font-semibold text-slate-700">{processedData.length}</span> records
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', borderBottom: '1px solid var(--line)', flexWrap: 'wrap', gap: '8px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: '14px', color: 'var(--ink-2)' }}>
+                        <b style={{ color: 'var(--ink)' }}>{processedData.length}</b> records
                     </span>
-                    <div className="relative flex items-center">
+                    <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
                         <div className="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none">
                             <Search size={14} className="text-slate-400" />
                         </div>
@@ -389,14 +399,16 @@ const AdvancedTable = ({ columns: initialColumns, data, groupBy = null, pageSize
                             onKeyDown={e => {
                                 if (e.key === 'Enter') executeColumnSearch();
                             }}
-                            className="block w-48 pl-8 pr-3 py-1.5 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 transition-all text-slate-700"
+                            className="search"
+                            style={{ paddingLeft: '32px', width: '200px', margin: 0, fontSize: '13px' }}
                         />
                     </div>
                 </div>
                 <div>
                     <button 
                         onClick={handleExportExcel}
-                        className="flex items-center gap-2 px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white text-sm font-medium rounded-lg shadow-sm transition-colors"
+                        className="btn btn-sm"
+                        style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
                     >
                         <Download size={14} />
                         Export Excel
@@ -405,10 +417,10 @@ const AdvancedTable = ({ columns: initialColumns, data, groupBy = null, pageSize
             </div>
 
             {/* Scrollable Table Wrapper */}
-            <div ref={scrollContainerRef} className="overflow-x-auto flex-1 min-h-0 custom-scrollbar" style={{ overflowY: 'auto' }}>
+            <div ref={scrollContainerRef} className="overflow-x-auto flex-1 min-h-0 custom-scrollbar" style={{ overflowY: 'auto', width: '100%', maxWidth: '100%' }}>
                 <table
                     className="text-left border-collapse text-slate-800 h-full"
-                    style={{ minWidth: '900px', tableLayout: 'fixed', width: '100%' }}
+                    style={{ minWidth: `${Math.max(totalColumnsWidth, 500)}px`, tableLayout: 'fixed', width: '100%' }}
                 >
                     <colgroup>
                         {columns.map(col => (
@@ -416,18 +428,15 @@ const AdvancedTable = ({ columns: initialColumns, data, groupBy = null, pageSize
                         ))}
                     </colgroup>
 
-                    <thead className="sticky top-0 z-10">
-                        <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 text-xs uppercase tracking-wider">
+                    <thead style={{ position: 'sticky', top: 0, zIndex: 10 }}>
+                        <tr style={{ background: 'var(--bg-soft)' }}>
                             {columns.map((col, visualIndex) => (
                                 <th
                                     key={col.key}
                                     ref={el => thRefs.current[col.key] = el}
                                     className={cn(
-                                        "p-0 font-semibold relative group select-none transition-colors duration-300",
-                                        col.align === 'center' ? "text-center" : col.align === 'right' ? "text-right" : "text-left",
-                                        dragOverIndex === visualIndex && "bg-indigo-50 outline outline-2 outline-indigo-400 outline-offset-[-2px]",
-                                        highlightedColumn === col.key && "bg-indigo-100",
-                                        frozenColumns.includes(col.key) ? "bg-slate-50" : "bg-transparent"
+                                        "p-0 relative group select-none transition-colors duration-300",
+                                        col.align === 'center' ? "text-center" : col.align === 'right' ? "text-right" : "text-left"
                                     )}
                                     style={{ 
                                         width: `${columnWidths[col.key] || 140}px`, 
@@ -435,8 +444,7 @@ const AdvancedTable = ({ columns: initialColumns, data, groupBy = null, pageSize
                                         left: stickyStyles[col.key]?.left,
                                         top: stickyStyles[col.key] ? 0 : undefined,
                                         zIndex: stickyStyles[col.key] ? 30 : undefined,
-                                        overflow: 'visible',
-                                        boxShadow: col.key === lastFrozenKey ? '4px 0 8px -4px rgba(0,0,0,0.1)' : undefined
+                                        overflow: 'visible'
                                     }}
                                     draggable={!frozenColumns.includes(col.key)}
                                     onDragStart={e => handleDragStart(e, visualIndex)}
@@ -475,8 +483,8 @@ const AdvancedTable = ({ columns: initialColumns, data, groupBy = null, pageSize
                                             >
                                                 {col.label}
                                             </span>
-                                            {sortConfig?.key === col.key ? (
-                                                sortConfig.direction === 'ascending'
+                                            {sortConfig && col.key && sortConfig.key === col.key ? (
+                                                sortConfig?.direction === 'ascending'
                                                     ? <ArrowUp size={14} className="text-slate-600 flex-shrink-0" />
                                                     : <ArrowDown size={14} className="text-slate-600 flex-shrink-0" />
                                             ) : (
@@ -493,9 +501,13 @@ const AdvancedTable = ({ columns: initialColumns, data, groupBy = null, pageSize
                                                 );
                                             }}
                                             className={cn(
-                                                "p-1 flex-shrink-0 rounded hover:bg-slate-200 transition-colors",
-                                                frozenColumns.includes(col.key) ? "text-indigo-600 opacity-100" : "text-slate-400 opacity-0 group-hover:opacity-100"
+                                                "btn-icon th-hover-icon",
+                                                frozenColumns.includes(col.key) && "active"
                                             )}
+                                            style={{ 
+                                                width: '24px', height: '24px', border: 'none', padding: 0,
+                                                color: frozenColumns.includes(col.key) ? 'var(--ink)' : 'var(--ink-2)'
+                                            }}
                                         >
                                             <Pin size={13} fill={frozenColumns.includes(col.key) ? "currentColor" : "none"} />
                                         </button>
@@ -508,10 +520,13 @@ const AdvancedTable = ({ columns: initialColumns, data, groupBy = null, pageSize
                                                     setFilterOpen(isOpen ? null : col.key);
                                                 }}
                                                 className={cn(
-                                                    "p-1 rounded hover:bg-slate-200 transition-colors",
-                                                    (filters[col.key] || likeFilters[col.key]) ? "text-indigo-600" : "text-slate-400 opacity-0 group-hover:opacity-100 placeholder-opacity-100"
+                                                    "btn-icon th-hover-icon",
+                                                    (filterOpen === col.key || filters[col.key] || likeFilters[col.key]) && "active"
                                                 )}
-                                                style={{ opacity: filterOpen === col.key || filters[col.key] || likeFilters[col.key] ? 1 : undefined }}
+                                                style={{
+                                                    width: '24px', height: '24px', border: 'none', padding: 0,
+                                                    color: (filters[col.key] || likeFilters[col.key]) ? 'var(--ink)' : 'var(--ink-2)'
+                                                }}
                                             >
                                                 <Filter size={13} fill={(filters[col.key] || likeFilters[col.key]) ? "currentColor" : "none"} />
                                             </button>
@@ -524,15 +539,15 @@ const AdvancedTable = ({ columns: initialColumns, data, groupBy = null, pageSize
                                                         onClick={() => setFilterOpen(null)}
                                                     />
                                                     <div className={cn(
-                                                        "absolute top-full mt-2 w-64 bg-white rounded-xl shadow-xl border border-slate-200 z-50 p-3 animate-fade-in text-slate-800",
+                                                        "card absolute top-full mt-2 w-64 z-50 animate-fade-in",
                                                         columns.indexOf(col) > columns.length - 2 ? "right-0" : "left-0"
-                                                    )}>
+                                                    )} style={{ padding: '16px', boxShadow: '0 4px 12px rgba(0,0,0,0.08)' }}>
                                                         <div className="flex justify-between items-center mb-3">
-                                                            <span className="text-xs font-bold text-slate-500 uppercase tracking-wide">Filter {col.label}</span>
+                                                            <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--ink-2)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Filter {col.label}</span>
                                                             {(filters[col.key] || likeFilters[col.key]) && (
                                                                 <button
                                                                     onClick={() => clearFilter(col.key)}
-                                                                    className="text-xs text-red-500 hover:text-red-600 flex items-center gap-1 font-medium"
+                                                                    style={{ fontSize: '11px', color: 'var(--warn)', background: 'none', border: 'none', display: 'flex', alignItems: 'center', gap: '4px', fontWeight: 600, cursor: 'pointer' }}
                                                                 >
                                                                     Clear <X size={12} />
                                                                 </button>
@@ -540,16 +555,16 @@ const AdvancedTable = ({ columns: initialColumns, data, groupBy = null, pageSize
                                                         </div>
 
                                                         <div className="mb-3 space-y-2">
-                                                            <div className="flex bg-slate-100 p-0.5 rounded-lg mb-2">
+                                                            <div style={{ display: 'flex', gap: '4px', marginBottom: '8px' }}>
                                                                 {['startsWith', 'contains', 'endsWith'].map(type => (
                                                                     <button
                                                                         key={type}
                                                                         onClick={() => handleLikeFilterTypeChange(col.key, type)}
-                                                                        className={cn(
-                                                                            "flex-1 text-[10px] uppercase font-bold py-1 px-2 rounded-md transition-all",
+                                                                        className="btn btn-sm"
+                                                                        style={Object.assign({ padding: '4px 8px', fontSize: '10px', flex: 1, textTransform: 'uppercase' },
                                                                             (likeFilterTypes[col.key] || 'contains') === type
-                                                                                ? "bg-white text-indigo-600 shadow-sm"
-                                                                                : "text-slate-500 hover:text-slate-700 hover:bg-slate-200/50"
+                                                                                ? { background: 'var(--ink)', color: '#fff', borderColor: 'var(--ink)' }
+                                                                                : { background: 'transparent', color: 'var(--ink-2)', borderColor: 'var(--line)' }
                                                                         )}
                                                                     >
                                                                         {type === 'startsWith' ? 'Start' : type === 'endsWith' ? 'End' : 'Any'}
@@ -565,12 +580,13 @@ const AdvancedTable = ({ columns: initialColumns, data, groupBy = null, pageSize
                                                                 }
                                                                 value={likeFilters[col.key] || ''}
                                                                 onChange={(e) => handleLikeFilterChange(col.key, e.target.value)}
-                                                                className="w-full text-sm p-2 bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-slate-800 transition-all placeholder:text-slate-400"
+                                                                className="search"
+                                                                style={{ width: '100%', padding: '8px 12px' }}
                                                                 autoFocus
                                                             />
                                                         </div>
 
-                                                        <div className="max-h-48 overflow-y-auto space-y-1 custom-scrollbar pt-2 border-t border-slate-100">
+                                                        <div className="custom-scrollbar" style={{ maxHeight: '200px', overflowY: 'auto', paddingTop: '8px', marginTop: '8px', borderTop: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: '4px' }}>
                                                             {getUniqueValues(col.key)
                                                                 .filter(val => {
                                                                     const searchVal = likeFilters[col.key];
@@ -583,14 +599,14 @@ const AdvancedTable = ({ columns: initialColumns, data, groupBy = null, pageSize
                                                                     return itemVal.includes(target);
                                                                 })
                                                                 .map(val => (
-                                                                    <label key={val} className="flex items-center gap-2 px-2 py-1.5 hover:bg-slate-50 rounded-lg cursor-pointer text-sm text-slate-700 transition-colors">
+                                                                    <label key={val} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '6px 8px', borderRadius: '8px', cursor: 'pointer', fontSize: '13px', color: 'var(--ink)' }} onMouseEnter={e => e.currentTarget.style.background = 'var(--bg-soft)'} onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
                                                                         <input
                                                                             type="checkbox"
                                                                             checked={filters[col.key]?.includes(val) || false}
                                                                             onChange={() => toggleFilter(col.key, val)}
-                                                                            className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 w-4 h-4"
+                                                                            style={{ width: '16px', height: '16px', accentColor: 'var(--ink)' }}
                                                                         />
-                                                                        <span className="truncate">{val == null ? <em className="text-slate-400">(Empty)</em> : val}</span>
+                                                                        <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{val == null ? <em style={{ color: 'var(--ink-2)' }}>(Empty)</em> : val}</span>
                                                                     </label>
                                                                 ))}
                                                             {getUniqueValues(col.key).filter(val => {
@@ -603,7 +619,7 @@ const AdvancedTable = ({ columns: initialColumns, data, groupBy = null, pageSize
                                                                 if (searchType === 'endsWith') return itemVal.endsWith(target);
                                                                 return itemVal.includes(target);
                                                             }).length === 0 && (
-                                                                    <div className="text-xs text-slate-500 text-center py-4">No matches found</div>
+                                                                    <div style={{ fontSize: '12px', color: 'var(--ink-2)', textAlign: 'center', padding: '16px 0' }}>No matches found</div>
                                                                 )}
                                                         </div>
                                                     </div>
@@ -633,15 +649,12 @@ const AdvancedTable = ({ columns: initialColumns, data, groupBy = null, pageSize
                     <tbody className="divide-y divide-slate-100">
                         {paginatedData.length > 0 ? (
                             paginatedData.map((row, index) => (
-                                <tr key={index} className="hover:bg-slate-50 transition-colors">
+                                <tr key={index} style={{ transition: 'background 0.2s' }} onMouseEnter={e => e.currentTarget.style.background = 'var(--bg-soft)'} onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
                                     {columns.map(col => (
                                         <td
                                             key={col.key}
                                             className={cn(
-                                                "px-3 py-3 text-sm text-slate-800",
-                                                col.isNumeric && "font-mono",
-                                                col.align === 'center' ? "text-center" : col.align === 'right' ? "text-right" : "text-left",
-                                                frozenColumns.includes(col.key) && "bg-white"
+                                                col.isNumeric && "mono"
                                             )}
                                             style={{
                                                 width: `${columnWidths[col.key] || 140}px`,
@@ -650,7 +663,8 @@ const AdvancedTable = ({ columns: initialColumns, data, groupBy = null, pageSize
                                                 position: stickyStyles[col.key] ? 'sticky' : undefined,
                                                 left: stickyStyles[col.key]?.left,
                                                 zIndex: stickyStyles[col.key] ? 20 : undefined,
-                                                boxShadow: col.key === lastFrozenKey ? '4px 0 8px -4px rgba(0,0,0,0.1)' : undefined
+                                                background: frozenColumns.includes(col.key) ? 'var(--bg)' : undefined,
+                                                textAlign: col.align || 'left'
                                             }}
                                         >
                                             {col.render
@@ -678,7 +692,7 @@ const AdvancedTable = ({ columns: initialColumns, data, groupBy = null, pageSize
                     </tbody>
 
                     {/* Summation Footer */}
-                    <tfoot className="bg-slate-50 border-t-2 border-slate-200 sticky bottom-0 z-10">
+                    <tfoot style={{ position: 'sticky', bottom: 0, zIndex: 10, background: 'var(--bg-soft)', borderTop: '2px solid var(--line)' }}>
                         <tr>
                             {columns.map(col => (
                                 <td
@@ -692,8 +706,7 @@ const AdvancedTable = ({ columns: initialColumns, data, groupBy = null, pageSize
                                         position: stickyStyles[col.key] ? 'sticky' : undefined,
                                         left: stickyStyles[col.key]?.left,
                                         bottom: stickyStyles[col.key] ? 0 : undefined,
-                                        zIndex: stickyStyles[col.key] ? 20 : undefined,
-                                        boxShadow: col.key === lastFrozenKey ? '4px 0 8px -4px rgba(0,0,0,0.1)' : undefined
+                                        zIndex: stickyStyles[col.key] ? 20 : undefined
                                     }}
                                 >
                                     {col.isNumeric ? (
@@ -714,12 +727,12 @@ const AdvancedTable = ({ columns: initialColumns, data, groupBy = null, pageSize
             </div>
 
             {/* Pagination Controls */}
-            <div className="border-t border-slate-200 p-4 flex items-center justify-between bg-slate-50 rounded-b-2xl">
-                <div className="flex flex-col">
-                    <span className="text-sm font-semibold text-slate-700">
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px', borderTop: '1px solid var(--line)', background: 'var(--bg)' }}>
+                <div style={{ display: 'flex', flexDirection: 'column' }}>
+                    <span style={{ fontSize: '14px', fontWeight: 600, color: 'var(--ink)' }}>
                         Page {currentPage} of {totalPages === 0 ? 1 : totalPages}
                     </span>
-                    <span className="text-[11px] text-slate-500">
+                    <span style={{ fontSize: '11px', color: 'var(--ink-2)' }}>
                         Showing {processedData.length === 0 ? 0 : (currentPage - 1) * pageSize + 1} to {Math.min(currentPage * pageSize, processedData.length)} of {processedData.length} records
                     </span>
                 </div>
@@ -728,15 +741,8 @@ const AdvancedTable = ({ columns: initialColumns, data, groupBy = null, pageSize
                     <button
                         onClick={() => handlePageChange(1)}
                         disabled={currentPage === 1}
-                        className="p-2 rounded-lg hover:bg-slate-200 disabled:opacity-50 disabled:cursor-not-allowed text-slate-600 border border-transparent transition-all"
-                        title="First Page"
-                    >
-                        <ChevronsLeft size={20} />
-                    </button>
-                    <button
-                        onClick={() => handlePageChange(Math.max(1, currentPage - 1))}
-                        disabled={currentPage === 1}
-                        className="p-2 rounded-lg hover:bg-slate-200 disabled:opacity-50 disabled:cursor-not-allowed text-slate-600 border border-transparent transition-all"
+                        className="btn-icon"
+                        style={{ width: '32px', height: '32px', borderRadius: '8px', padding: 0 }}
                         title="Previous Page"
                     >
                         <ChevronLeft size={20} />
@@ -757,12 +763,12 @@ const AdvancedTable = ({ columns: initialColumns, data, groupBy = null, pageSize
                             <button
                                 key={p}
                                 onClick={() => handlePageChange(p)}
-                                className={cn(
-                                    "w-8 h-8 rounded-lg text-sm font-medium transition-colors",
-                                    currentPage === p
-                                        ? "bg-indigo-600 text-white shadow-md"
-                                        : "text-slate-600 hover:bg-slate-200"
-                                )}
+                                className="btn-icon"
+                                style={{ 
+                                    width: '32px', height: '32px', borderRadius: '8px', padding: 0, 
+                                    background: currentPage === p ? 'var(--ink)' : 'var(--bg)', 
+                                    color: currentPage === p ? '#fff' : 'var(--ink)' 
+                                }}
                             >
                                 {p}
                             </button>
@@ -771,15 +777,8 @@ const AdvancedTable = ({ columns: initialColumns, data, groupBy = null, pageSize
                     <button
                         onClick={() => handlePageChange(Math.min(totalPages, currentPage + 1))}
                         disabled={currentPage === totalPages}
-                        className="p-2 rounded-lg hover:bg-slate-200 disabled:opacity-50 disabled:cursor-not-allowed text-slate-600 border border-transparent transition-all"
-                        title="Next Page"
-                    >
-                        <ChevronRight size={20} />
-                    </button>
-                    <button
-                        onClick={() => handlePageChange(totalPages)}
-                        disabled={currentPage === totalPages}
-                        className="p-2 rounded-lg hover:bg-slate-200 disabled:opacity-50 disabled:cursor-not-allowed text-slate-600 border border-transparent transition-all"
+                        className="btn-icon"
+                        style={{ width: '32px', height: '32px', borderRadius: '8px', padding: 0 }}
                         title="Last Page"
                     >
                         <ChevronsRight size={20} />

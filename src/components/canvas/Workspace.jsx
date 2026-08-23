@@ -437,7 +437,13 @@ export default function Workspace({ dimensions, zoom, setZoom, stagePos, setStag
                 if (previewRunner) {
                   if (renderLayer.type === 'text' || renderLayer.type === 'code') {
                     if (renderLayer.text) {
-                      renderLayer.text = renderLayer.text.replace(/{NAME}/g, previewRunner.name).replace(/{BIB}/g, previewRunner.bib);
+                      renderLayer.text = renderLayer.text
+                        .replace(/{NAME}/g, previewRunner.name || '')
+                        .replace(/{BIB}/g, previewRunner.bib || '')
+                        .replace(/{CAT}/g, previewRunner.cat || '')
+                        .replace(/{GENDER}/g, previewRunner.gender || '')
+                        .replace(/{AGE}/g, previewRunner.age || '')
+                        .replace(/{NAT}/g, previewRunner.nat || '');
                     }
                   }
                 }

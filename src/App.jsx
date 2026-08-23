@@ -16,6 +16,7 @@ import Monitor from './pages/Monitor';
 import DatabaseFlow from './pages/DatabaseFlow';
 import BibCanvas from './pages/BibCanvas';
 import EventManager from './pages/EventManager';
+import StaffManager from './pages/StaffManager';
 
 function App() {
   return (
@@ -25,6 +26,8 @@ function App() {
         <Routes>
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
           <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/events" element={<EventManager />} />
+          <Route path="/staff" element={<StaffManager />} />
           <Route path="/runners" element={<RunnersList />} />
           <Route path="/import" element={<ImportRunners />} />
           <Route path="/checkin" element={<CheckIn />} />
@@ -38,7 +41,6 @@ function App() {
           <Route path="/rebuild-bib" element={<RebuildBib />} />
           <Route path="/bib-canvas" element={<BibCanvas />} />
           <Route path="/database-flow" element={<DatabaseFlow />} />
-          <Route path="/events" element={<EventManager />} />
         </Routes>
       </main>
       <Toast />

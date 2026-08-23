@@ -3,6 +3,19 @@ import { supabase } from '../lib/supabaseClient';
 import { useRace } from '../context/RaceContext';
 import { Filter, Save, RefreshCw, Download, Loader2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import AdvancedTable from '../components/AdvancedTable';
+
+const getGenderCode = (g) => {
+  if (!g) return '';
+  const str = String(g).trim().toLowerCase();
+  if (str.includes('หญิง') || str.includes('female') || str === 'f') {
+    return 'F';
+  }
+  if (str.includes('ชาย') || str.includes('male') || str === 'm') {
+    return 'M';
+  }
+  return g;
+};
 
 export default function RebuildBib() {
   const { addToast } = useRace(); // Just for toast messages
@@ -20,6 +33,7 @@ export default function RebuildBib() {
 
   // Start BIB number
   const [startBib, setStartBib] = useState('1001');
+  const [prefixFormat, setPrefixFormat] = useState('');
 
   // Fetch Events
   useEffect(() => {
@@ -52,7 +66,10 @@ export default function RebuildBib() {
   const filteredRunners = useMemo(() => {
     let result = runners.filter(r => {
       if (filterCat && r.cat !== filterCat) return false;
-      if (filterGender && r.gender !== filterGender) return false;
+      if (filterGender) {
+        const gCode = getGenderCode(r.gender);
+        if (gCode !== filterGender && r.gender !== filterGender) return false;
+      }
       if (filterAge && r.age !== filterAge) return false;
       return true;
     });
@@ -63,14 +80,35 @@ export default function RebuildBib() {
 
   const assignments = useMemo(() => {
     const base = parseInt(startBib) || 1001;
-    return filteredRunners.map((r, i) => ({
-      id: r.id, // need ID for supabase update
-      oldBib: r.bib || 'N/A', // display 'N/A' if null
-      newBib: String(base + i),
-      name: r.name,
-      cat: r.cat
-    }));
-  }, [filteredRunners, startBib]);
+    return filteredRunners.map((r, i) => {
+      const genderCode = getGenderCode(r.gender);
+      let prefix = prefixFormat
+        .replace(/{GENDER}/gi, genderCode)
+        .replace(/{SEX}/gi, genderCode)
+        .replace(/{CATEGORY}/gi, r.cat || '')
+        .replace(/{CAT}/gi, r.cat || '')
+        .replace(/{AGE}/gi, r.age || '')
+        .replace(/{NAT}/gi, r.nat || '')
+        .replace(/{NATIONALITY}/gi, r.nat || '');
+        
+      return {
+        id: r.id, // need ID for supabase update
+        displayIndex: i + 1,
+        oldBib: r.bib || 'N/A', // display 'N/A' if null
+        newBib: prefix + String(base + i),
+        name: r.name,
+        cat: r.cat
+      };
+    });
+  }, [filteredRunners, startBib, prefixFormat]);
+
+  const columns = [
+    { key: 'displayIndex', label: '#', defaultWidth: 70 },
+    { key: 'name', label: 'Name', defaultWidth: 300, render: (val) => <span style={{ fontWeight: 500 }}>{val}</span> },
+    { key: 'cat', label: 'Category', defaultWidth: 150, render: (val) => <span className="badge">{val}</span> },
+    { key: 'oldBib', label: 'Old BIB', defaultWidth: 150, align: 'center', render: (val) => <span style={{ color: 'var(--muted)', textDecoration: 'line-through' }}>{val}</span> },
+    { key: 'newBib', label: 'New BIB', defaultWidth: 150, align: 'center', render: (val) => <span style={{ color: 'var(--primary-dark)', fontWeight: 'bold' }}>{val}</span> },
+  ];
 
   const handleSave = async () => {
     if (assignments.length === 0) return;
@@ -175,6 +213,19 @@ export default function RebuildBib() {
           <div style={{ width: '1px', height: '24px', background: 'var(--border)', margin: '0 8px' }}></div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <label style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--ink)' }}>Prefix Format:</label>
+            <input 
+              type="text" 
+              className="search" 
+              style={{ width: '130px', padding: '6px 10px', fontSize: '0.9rem', color: 'var(--ink)' }} 
+              value={prefixFormat} 
+              onChange={e => setPrefixFormat(e.target.value)} 
+              placeholder="เช่น {GENDER}"
+              title="สามารถใช้ตัวแปร {GENDER} หรือ {CAT} ได้"
+            />
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <label style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--ink)' }}>Start BIB:</label>
             <input 
               type="number" 
@@ -206,41 +257,19 @@ export default function RebuildBib() {
         </div>
         
         <div style={{ flex: 1, overflowY: 'auto' }}>
-          <table className="table" style={{ width: '100%', fontSize: '0.9rem' }}>
-            <thead style={{ position: 'sticky', top: 0, zIndex: 1, background: 'var(--bg)' }}>
-              <tr>
-                <th style={{ width: '60px', padding: '12px', borderBottom: '1px solid var(--line)' }}>#</th>
-                <th style={{ padding: '12px', borderBottom: '1px solid var(--line)' }}>Name</th>
-                <th style={{ padding: '12px', borderBottom: '1px solid var(--line)' }}>Category</th>
-                <th style={{ textAlign: 'center', color: 'var(--muted)', padding: '12px', borderBottom: '1px solid var(--line)' }}>Old BIB</th>
-                <th style={{ textAlign: 'center', color: 'var(--primary-dark)', fontWeight: 'bold', padding: '12px', borderBottom: '1px solid var(--line)' }}>New BIB</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                <tr>
-                  <td colSpan={5} style={{ textAlign: 'center', padding: '4rem', color: 'var(--muted)' }}>
-                    <Loader2 size={24} className="spin" style={{ margin: '0 auto 10px auto' }} />
-                    กำลังโหลดข้อมูล...
-                  </td>
-                </tr>
-              ) : assignments.length > 0 ? assignments.map((a, i) => (
-                <tr key={a.id} style={{ background: i % 2 === 0 ? 'transparent' : 'var(--bg-soft)', transition: 'background 0.1s' }} onMouseOver={(e) => e.currentTarget.style.background = 'var(--line)'} onMouseOut={(e) => e.currentTarget.style.background = i % 2 === 0 ? 'transparent' : 'var(--bg-soft)'}>
-                  <td style={{ color: 'var(--muted)', padding: '10px 12px', borderBottom: '1px solid var(--line)' }}>{i + 1}</td>
-                  <td style={{ fontWeight: 500, padding: '10px 12px', borderBottom: '1px solid var(--line)' }}>{a.name}</td>
-                  <td style={{ padding: '10px 12px', borderBottom: '1px solid var(--line)' }}><span className="badge">{a.cat}</span></td>
-                  <td style={{ textAlign: 'center', color: 'var(--muted)', textDecoration: 'line-through', padding: '10px 12px', borderBottom: '1px solid var(--line)' }}>{a.oldBib}</td>
-                  <td style={{ textAlign: 'center', color: 'var(--primary-dark)', fontWeight: 'bold', padding: '10px 12px', borderBottom: '1px solid var(--line)' }}>{a.newBib}</td>
-                </tr>
-              )) : (
-                <tr>
-                  <td colSpan={5} style={{ textAlign: 'center', padding: '4rem', color: 'var(--muted)' }}>
-                    ไม่พบข้อมูลนักวิ่งที่ตรงกับตัวกรอง
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+          {loading ? (
+            <div style={{ textAlign: 'center', padding: '4rem', color: 'var(--muted)' }}>
+              <Loader2 size={24} className="spin" style={{ margin: '0 auto 10px auto' }} />
+              กำลังโหลดข้อมูล...
+            </div>
+          ) : (
+            <AdvancedTable 
+              columns={columns} 
+              data={assignments} 
+              pageSize={100} 
+              maxHeight="100%" 
+            />
+          )}
         </div>
       </div>
     </div>
